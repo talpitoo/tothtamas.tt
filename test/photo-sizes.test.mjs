@@ -136,18 +136,39 @@ Some words.
 ![A local file](/images/logo.png)
 `;
 
-test("collectPhotoUrls finds heroes and Markdown photo lines, without the query, sorted and once each", () => {
+test("collectPhotoUrls finds heroes, their list thumbnails and Markdown photo lines, without the query, sorted and once each", () => {
   const dir = tempSite({
     "weblog/a.md": POST,
     "weblog/b.md": `---\ntitle: B\nhero: "https://images.tothtamas.tt/weblog/b/b-01.jpg?ver=5"\n---\n![B](https://images.tothtamas.tt/weblog/a/a-02.jpg)\n`,
     "weblog/index.njk": `![not a post](https://images.tothtamas.tt/weblog/njk.jpg)`,
   });
   assert.deepEqual(collectPhotoUrls(dir), [
+    "https://images.tothtamas.tt/weblog/a/a-01-large-square.jpg",
     "https://images.tothtamas.tt/weblog/a/a-01.jpg",
     "https://images.tothtamas.tt/weblog/a/a-02.jpg",
     "https://images.tothtamas.tt/weblog/a/a-03.jpg",
     "https://images.tothtamas.tt/weblog/a/a-04.jpg",
+    "https://images.tothtamas.tt/weblog/b/b-01-large-square.jpg",
     "https://images.tothtamas.tt/weblog/b/b-01.jpg",
+  ]);
+});
+
+test("collectPhotoUrls reads a photo line whose alt text has brackets or whose address has parentheses", () => {
+  const dir = tempSite({
+    "weblog/c.md": [
+      "![Me [2025]](https://images.tothtamas.tt/c/bracket.jpg)",
+      "![a \\] b](https://images.tothtamas.tt/c/escaped.jpg)",
+      "![Copy](https://images.tothtamas.tt/c/copy(1).jpg)",
+      "![In angle brackets](<https://images.tothtamas.tt/c/angle.jpg>)",
+      "Text (see ![inline](https://images.tothtamas.tt/c/inline.jpg)) goes on.",
+    ].join("\n\n"),
+  });
+  assert.deepEqual(collectPhotoUrls(dir), [
+    "https://images.tothtamas.tt/c/angle.jpg",
+    "https://images.tothtamas.tt/c/bracket.jpg",
+    "https://images.tothtamas.tt/c/copy(1).jpg",
+    "https://images.tothtamas.tt/c/escaped.jpg",
+    "https://images.tothtamas.tt/c/inline.jpg",
   ]);
 });
 
@@ -177,9 +198,12 @@ const A1 = "https://images.tothtamas.tt/weblog/a/a-01.jpg";
 const A2 = "https://images.tothtamas.tt/weblog/a/a-02.jpg";
 const A3 = "https://images.tothtamas.tt/weblog/a/a-03.jpg";
 const A4 = "https://images.tothtamas.tt/weblog/a/a-04.jpg";
+const A1_THUMB = "https://images.tothtamas.tt/weblog/a/a-01-large-square.jpg"; // the hero's list thumbnail
 
-function allFour() {
+/** The post's four photos and the thumbnail of its hero. */
+function allPhotos() {
   return {
+    [A1_THUMB]: jpeg({ width: 300, height: 300 }),
     [A1]: jpeg({ width: 1600, height: 1067 }),
     [A2]: jpeg({ width: 1067, height: 1600 }),
     [A3]: jpeg({ width: 1600, height: 1200, padding: 70000 }),
@@ -191,13 +215,14 @@ test("updatePhotoSizes looks up missing photos and writes the file sorted", asyn
   const dir = tempSite({ "weblog/a.md": POST });
   const indexPath = path.join(dir, "photo-sizes.json");
   fs.writeFileSync(indexPath, JSON.stringify({ "https://images.tothtamas.tt/zzz/kept.jpg": [10, 20] }));
-  const fetch = fakeFetch(allFour());
+  const fetch = fakeFetch(allPhotos());
 
   const result = await updatePhotoSizes({ srcDir: dir, indexPath, strict: true, fetch });
 
-  assert.deepEqual(result, { added: [A1, A2, A3, A4], failed: [] });
+  assert.deepEqual(result, { added: [A1_THUMB, A1, A2, A3, A4], failed: [] });
   const written = fs.readFileSync(indexPath, "utf8");
   assert.deepEqual(JSON.parse(written), {
+    [A1_THUMB]: [300, 300],
     [A1]: [1600, 1067],
     [A2]: [1067, 1600],
     [A3]: [1600, 1200],
@@ -205,12 +230,12 @@ test("updatePhotoSizes looks up missing photos and writes the file sorted", asyn
     "https://images.tothtamas.tt/zzz/kept.jpg": [10, 20],
   });
   assert.deepEqual(Object.keys(JSON.parse(written)), Object.keys(JSON.parse(written)).toSorted());
-  assert.equal(written.split("\n").length, 8, "one photo per line, so a new post is a small diff");
+  assert.equal(written.split("\n").length, 9, "one photo per line, so a new post is a small diff");
 });
 
 test("updatePhotoSizes asks for the first 64 kB and fetches the whole file only when that is not enough", async () => {
   const dir = tempSite({ "weblog/a.md": POST });
-  const fetch = fakeFetch(allFour());
+  const fetch = fakeFetch(allPhotos());
   await updatePhotoSizes({ srcDir: dir, indexPath: path.join(dir, "photo-sizes.json"), strict: true, fetch });
   const of = (url) => fetch.calls.filter((c) => c.url === url).map((c) => c.range);
   assert.deepEqual(of(A1), ["bytes=0-65535"]);
@@ -220,7 +245,7 @@ test("updatePhotoSizes asks for the first 64 kB and fetches the whole file only 
 test("updatePhotoSizes makes no request and leaves the file alone when every photo is known", async () => {
   const dir = tempSite({ "weblog/a.md": POST });
   const indexPath = path.join(dir, "photo-sizes.json");
-  const text = JSON.stringify({ [A1]: [1, 2], [A2]: [1, 2], [A3]: [1, 2], [A4]: [1, 2] });
+  const text = JSON.stringify({ [A1_THUMB]: [1, 1], [A1]: [1, 2], [A2]: [1, 2], [A3]: [1, 2], [A4]: [1, 2] });
   fs.writeFileSync(indexPath, text);
   const fetch = fakeFetch({});
 
@@ -234,14 +259,14 @@ test("updatePhotoSizes makes no request and leaves the file alone when every pho
 test("updatePhotoSizes starts from nothing when the file does not exist yet", async () => {
   const dir = tempSite({ "weblog/a.md": POST });
   const indexPath = path.join(dir, "photo-sizes.json");
-  await updatePhotoSizes({ srcDir: dir, indexPath, strict: true, fetch: fakeFetch(allFour()) });
-  assert.equal(Object.keys(JSON.parse(fs.readFileSync(indexPath, "utf8"))).length, 4);
+  await updatePhotoSizes({ srcDir: dir, indexPath, strict: true, fetch: fakeFetch(allPhotos()) });
+  assert.equal(Object.keys(JSON.parse(fs.readFileSync(indexPath, "utf8"))).length, 5);
 });
 
 test("updatePhotoSizes in strict mode stops and names every photo it could not read", async () => {
   const dir = tempSite({ "weblog/a.md": POST });
   const indexPath = path.join(dir, "photo-sizes.json");
-  const routes = allFour();
+  const routes = allPhotos();
   delete routes[A2]; // 404
   routes[A4] = Buffer.from("<html>Not an image</html>");
 
@@ -250,12 +275,22 @@ test("updatePhotoSizes in strict mode stops and names every photo it could not r
     (err) => err.message.includes(A2) && err.message.includes(A4) && !err.message.includes(A1),
   );
   // what was found is still saved, so the next run only retries the failures
-  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(indexPath, "utf8"))), [A1, A3]);
+  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(indexPath, "utf8"))), [A1_THUMB, A1, A3]);
+});
+
+test("updatePhotoSizes says what a missing -large-square photo is", async () => {
+  const dir = tempSite({ "weblog/a.md": POST });
+  const routes = allPhotos();
+  delete routes[A1_THUMB]; // the four photos are uploaded, the hero's thumbnail was forgotten
+  await assert.rejects(
+    updatePhotoSizes({ srcDir: dir, indexPath: path.join(dir, "photo-sizes.json"), strict: true, fetch: fakeFetch(routes) }),
+    (err) => err.message.includes("a-01-large-square.jpg") && /thumbnail/.test(err.message) && !err.message.includes(`${A1}  (`),
+  );
 });
 
 test("updatePhotoSizes outside strict mode warns, carries on and reports the failures", async (t) => {
   const dir = tempSite({ "weblog/a.md": POST });
-  const routes = allFour();
+  const routes = allPhotos();
   delete routes[A2];
   routes[A4] = new Error("getaddrinfo ENOTFOUND images.tothtamas.tt");
   const warn = t.mock.method(console, "warn", () => {});
@@ -267,7 +302,7 @@ test("updatePhotoSizes outside strict mode warns, carries on and reports the fai
     fetch: fakeFetch(routes),
   });
 
-  assert.deepEqual(result, { added: [A1, A3], failed: [A2, A4] });
+  assert.deepEqual(result, { added: [A1_THUMB, A1, A3], failed: [A2, A4] });
   const warned = warn.mock.calls.map((c) => c.arguments.join(" ")).join("\n");
   assert.ok(warned.includes(A2) && warned.includes(A4));
 });

@@ -23,18 +23,36 @@ export default function (eleventyConfig) {
   // Photo lines. Before each build, look up the size of any photo that is new.
   // A deploy build stops when a photo cannot be read; the local preview only warns.
   const photoSizes = {};
+  const unsized = new Map(); // photos rendered without a size → the file they are in
+  let notFetched = new Set(); // photos the lookup already warned about
   eleventyConfig.on("eleventy.before", async ({ directories, runMode }) => {
-    await updatePhotoSizes({
+    const { failed } = await updatePhotoSizes({
       srcDir: directories.input,
       indexPath: PHOTO_SIZES,
       strict: runMode === "build",
     });
+    notFetched = new Set(failed);
+    unsized.clear();
     for (const url of Object.keys(photoSizes)) delete photoSizes[url];
     Object.assign(photoSizes, readPhotoSizes(PHOTO_SIZES));
   });
   eleventyConfig.amendLibrary("md", (md) => {
     md.set({ html: true, typographer: false, linkify: false });
-    installPhotoRule(md, { sizes: photoSizes, ver: site.ver });
+    installPhotoRule(md, { sizes: photoSizes, ver: site.ver, onUnsized: (address, file) => unsized.set(address, file) });
+  });
+  // The lookup above reads photo lines its own way. Should it ever miss one that Markdown
+  // renders, the photo would go out with no size and no portrait marking, unchecked.
+  // Say so instead: the deploy build stops, the local preview warns.
+  eleventyConfig.on("eleventy.after", ({ runMode }) => {
+    const missed = [...unsized].filter(([address]) => !notFetched.has(address));
+    if (missed.length === 0) return;
+    const message =
+      `${missed.length === 1 ? "This photo is" : "These photos are"} written in a way the size lookup does not read, ` +
+      `so ${missed.length === 1 ? "it has" : "they have"} no size and no portrait marking:\n` +
+      missed.map(([address, file]) => `  ${file ?? "?"}: ${address}`).join("\n") +
+      `\nWrite a photo as ![Alt text](address), or as an <img> tag typed by hand.`;
+    if (runMode === "build") throw new Error(message);
+    console.warn(`[photo-sizes] ${message}`);
   });
   eleventyConfig.addFilter("photoSize", (url) => photoSizes[stripQuery(url ?? "")]);
 

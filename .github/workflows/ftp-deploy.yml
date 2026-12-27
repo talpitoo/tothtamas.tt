@@ -1,7 +1,7 @@
 name: Build & FTP Deploy
 
-# master: test, build, upload to the live site.
-# eleventy-migration and manual runs from other branches: test, build, and a dry run
+# master: build, test, upload to the live site.
+# eleventy-migration and manual runs from other branches: build, test, and a dry run
 # of the upload, which lists what would be uploaded without changing the server.
 on:
   push:
@@ -37,12 +37,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Test
-        run: npm test
-
-      # builds the site into ./_site
+      # Builds the site into ./_site. It also looks up the size of any photo that is not
+      # in photo-sizes.json yet, and stops here if such a photo cannot be reached.
       - name: Build
         run: npm run build
+
+      # after the build, so that the tests find every photo size on record
+      - name: Test
+        run: npm test
 
       # only ./_site gets uploaded; skipped until the FTP secrets exist
       - name: FTP Deploy

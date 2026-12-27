@@ -27,6 +27,11 @@ test("thumb inserts -large-square before the extension", () => {
   assert.equal(thumb("https://x/a/b.v2.png"), "https://x/a/b.v2-large-square.png");
 });
 
+test("thumb ignores a ?ver= or #fragment typed after the address", () => {
+  assert.equal(thumb("https://x/a/b-01.jpg?ver=27122026"), "https://x/a/b-01-large-square.jpg");
+  assert.equal(thumb("https://x/a/b-01.jpg#top"), "https://x/a/b-01-large-square.jpg");
+});
+
 test("withVer appends the cache-buster", () => {
   assert.equal(withVer("https://x/a.jpg", "9"), "https://x/a.jpg?ver=9");
 });

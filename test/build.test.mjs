@@ -5,9 +5,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import Eleventy from "@11ty/eleventy";
+import { collectPhotoUrls, readPhotoSizes } from "../tools/photo-sizes.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const KNOWN_PHOTO = "https://images.tothtamas.tt/weblog/bivouac/toth-tamas-bivouac-10.jpg"; // 1600×1200 in photo-sizes.json
+const KNOWN_HERO = "https://images.tothtamas.tt/weblog/bivouac/toth-tamas-bivouac-01.jpg"; // 1600×1067, and its -large-square thumbnail is there too
 
 async function build(input) {
   const realFetch = globalThis.fetch;
@@ -59,7 +61,7 @@ async function buildFails(files) {
 }
 
 const post = ({ title = "A post", extra = "", body = "Words.\n" } = {}) =>
-  `---\ntitle: ${JSON.stringify(title)}\ndate: 2025-10-11\nhero: ${KNOWN_PHOTO}\nexcerpt: "Words."\n${extra}---\n${body}`;
+  `---\ntitle: ${JSON.stringify(title)}\ndate: 2025-10-11\nhero: ${KNOWN_HERO}\nexcerpt: "Words."\n${extra}---\n${body}`;
 const POST_LAYOUT = JSON.stringify({ layout: "post.njk" });
 
 // --- custom markup and the photo rule ----------------------------------------
@@ -113,6 +115,25 @@ test("a build stops, naming the photo, when a new photo cannot be read", async (
   assert.ok(message.includes("https://images.tothtamas.tt/does-not-exist/never-uploaded.jpg"), message);
 });
 
+test("a build stops, naming the file and the photo, when a photo is written in a way the size lookup does not read", async () => {
+  const message = await buildFails({
+    "weblog/odd.md": post({ body: "![By reference][pic]\n\n[pic]: https://images.tothtamas.tt/weblog/bivouac/by-reference.jpg\n" }),
+  });
+  assert.ok(message.includes("https://images.tothtamas.tt/weblog/bivouac/by-reference.jpg"), message);
+  assert.match(message, /weblog\/odd\.md/);
+  assert.match(message, /!\[Alt text\]\(address\)/);
+});
+
+test("a hero typed with ?ver= still gets its square thumbnail in the list", async () => {
+  const { page } = await buildSite({
+    "weblog/weblog.11tydata.json": POST_LAYOUT,
+    "weblog/versioned.md": post().replace(`hero: ${KNOWN_HERO}`, `hero: ${KNOWN_HERO}?ver=29092014`),
+    "weblog/index.njk": `---\nlayout: base.njk\ntitle: Weblog\n---\n{% set posts = collections.weblog %}{% include "post-list.njk" %}`,
+  });
+  assert.match(page("/weblog/"), /<img src="[^"]+-01-large-square\.jpg\?ver=\d{8}" class="img-responsive"/);
+  assert.match(page("/weblog/versioned/"), /<img src="[^"]+-01\.jpg\?ver=\d{8}" class="img-responsive" alt="A post" width="1600" height="1067">/);
+});
+
 // --- front matter ------------------------------------------------------------
 
 test("a build stops, naming the file and the field, when a post lacks its date", async () => {
@@ -154,14 +175,14 @@ test("a post page: title, date, hero, share image, and titles with special chara
   assert.match(html, /<div class="meta-info">\s*October, 11, 2025 \/ <a href="#comments">1 comment<\/a>\s*<\/div>/);
   assert.match(
     html,
-    new RegExp(`<img src="${KNOWN_PHOTO.replaceAll(".", "\\.")}\\?ver=\\d{8}" class="img-responsive" alt="${TRICKY_HTML}" width="1600" height="1200">`),
+    new RegExp(`<img src="${KNOWN_HERO.replaceAll(".", "\\.")}\\?ver=\\d{8}" class="img-responsive" alt="${TRICKY_HTML}" width="1600" height="1067">`),
   );
   assert.ok(html.includes(`<p class="caption">© <a href="https://example.com/">Jack</a></p>`));
   assert.ok(html.includes(`<h3>One Response to &#8220;${TRICKY_HTML}&#8221;</h3>`));
   assert.ok(html.includes(`<cite class="fn">Ann &amp; Bob</cite>`));
   assert.ok(html.includes("<p>Hi <b>there</b></p>"));
-  assert.ok(html.includes(`<meta property="og:image" content="${KNOWN_PHOTO}" />`));
-  assert.match(html, new RegExp(`<link rel="preload" href="${KNOWN_PHOTO.replaceAll(".", "\\.")}\\?ver=\\d{8}" as="image">`));
+  assert.ok(html.includes(`<meta property="og:image" content="${KNOWN_HERO}" />`));
+  assert.match(html, new RegExp(`<link rel="preload" href="${KNOWN_HERO.replaceAll(".", "\\.")}\\?ver=\\d{8}" as="image">`));
   assert.doesNotMatch(html, /&amp;(amp|quot|lt);/, "nothing is escaped twice");
   assert.doesNotMatch(html, /You may also like/, "no related block without related posts");
 
@@ -173,7 +194,7 @@ test("a post page: title, date, hero, share image, and titles with special chara
   assert.match(
     tt,
     new RegExp(
-      `<div class="col-md-4"><a href="/weblog/tricky/"><img src="[^"]+-10-large-square\\.jpg\\?ver=\\d{8}" class="img-responsive" alt="${TRICKY_HTML}"></a><a href="/weblog/tricky/">${TRICKY_HTML}</a></div>`,
+      `<div class="col-md-4"><a href="/weblog/tricky/"><img src="[^"]+-01-large-square\\.jpg\\?ver=\\d{8}" class="img-responsive" alt="${TRICKY_HTML}"></a><a href="/weblog/tricky/">${TRICKY_HTML}</a></div>`,
     ),
   );
   assert.match(tt, /alt="I love SU"><\/a><a href="\/weblog\/love\/">I ♥ SU<\/a>/, "a decorative title uses its plain form for alt text");
@@ -235,7 +256,7 @@ test("a list shows each post from its front matter: newest first, ties by order,
   assert.deepEqual(titles, ["/weblog/newest/", "/weblog/tie-a/", "/weblog/tie-b/", "/weblog/quiet/", "/weblog/old/"]);
 
   assert.ok(html.includes(`<a href="/weblog/newest/">${TRICKY_HTML}</a>`));
-  assert.match(html, /<img src="[^"]+-10-large-square\.jpg\?ver=\d{8}" class="img-responsive" alt="Tom and Jerry"><\/a>/);
+  assert.match(html, /<img src="[^"]+-01-large-square\.jpg\?ver=\d{8}" class="img-responsive" alt="Tom and Jerry"><\/a>/);
   assert.match(html, /October, 11, 2025 \/ <a href="\/weblog\/newest\/#comments">1 comment<\/a>/);
   assert.match(html, /<div class="meta-info">\s*October, 23, 2011\s*<\/div>\s*<p>Words\.<\/p>/, "no count without comments");
 
@@ -249,18 +270,35 @@ test("a list shows each post from its front matter: newest first, ties by order,
 
 // --- the real site -----------------------------------------------------------
 
-test("the real site builds without the network and keeps every post", async () => {
-  const { pages, requests, page } = await build("src");
+/** The real-site tests build without the network, so every photo size has to be on record first. */
+function assertSizesOnRecord(src) {
+  const sizes = readPhotoSizes(path.join(ROOT, "photo-sizes.json"));
+  const missing = collectPhotoUrls(src).filter((url) => !sizes[url]);
+  assert.deepEqual(
+    missing,
+    [],
+    "photo-sizes.json does not have these photos yet. Run `npm run build` (or `npm run dev`) once: " +
+      "it looks them up. Then run the tests again, and commit photo-sizes.json with the post.",
+  );
+}
+
+const markdownFiles = (dir) => fs.readdirSync(dir, { recursive: true }).filter((name) => name.endsWith(".md")).length;
+
+/**
+ * What must hold for the real site, however many posts it has: the numbers come from the
+ * files in `src`, so that writing a post never means editing a test.
+ */
+function checkRealSite({ pages, requests, page }, src) {
   assert.deepEqual(requests, []);
   const posts = pages.filter((p) => p.inputPath.endsWith(".md"));
-  assert.equal(posts.length, 88);
+  assert.equal(posts.length, markdownFiles(src), "every Markdown file becomes a page");
   assert.ok(page("/weblog/tt/").includes("<h3>7 Responses to &#8220;.tt&#8221;</h3>"));
   assert.ok(page("/bio/i-love-su/").includes('<body class="category-bio category-3">'));
   assert.ok(fs.existsSync(path.join(ROOT, "public/images/avatar-fallback.svg")));
 
   const entries = (html) => html.split('<div class="post">').length - 1;
-  assert.equal(entries(page("/weblog/")), 67);
-  assert.equal(entries(page("/bio/")), 20);
+  assert.equal(entries(page("/weblog/")), markdownFiles(path.join(src, "weblog")), "the weblog lists every weblog post");
+  assert.equal(entries(page("/bio/")), markdownFiles(path.join(src, "portfolio/alterego")), "the bio page lists every alterego post");
   assert.ok(page("/weblog/").includes('<body class="category-weblog">'));
 
   // The 404 page is served at any address, so nothing in it may be relative.
@@ -268,4 +306,26 @@ test("the real site builds without the network and keeps every post", async () =
   assert.ok(notFound.includes("<title>Page not found | Tóth Tamás Photography</title>"));
   const relative = [...notFound.matchAll(/(?:href|src)=["']([^"']*)["']/g)].map((m) => m[1]).filter((u) => u !== "" && !/^(https?:|\/|#)/.test(u));
   assert.deepEqual(relative, []);
+}
+
+test("the real site builds without the network and keeps every post", async () => {
+  assertSizesOnRecord(path.join(ROOT, "src"));
+  checkRealSite(await build("src"), path.join(ROOT, "src"));
+});
+
+test("a new post needs nothing but its own file: it is listed first and every check still holds", async () => {
+  const dir = fs.mkdtempSync(path.join(ROOT, "test", "tmp-site-"));
+  try {
+    fs.cpSync(path.join(ROOT, "src"), dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "weblog/a-brand-new-post.md"), post({ title: "A brand new post" }).replace("date: 2025-10-11", "date: 2030-01-01"));
+    assertSizesOnRecord(dir);
+    const site = await build(path.relative(ROOT, dir));
+    checkRealSite(site, dir);
+    const list = site.page("/weblog/");
+    const first = list.indexOf('<div class="post">');
+    assert.ok(list.slice(first, list.indexOf('<div class="post">', first + 1)).includes('href="/weblog/a-brand-new-post/"'), "newest first");
+    assert.ok(site.page("/weblog/a-brand-new-post/").includes("<h1>A brand new post</h1>"));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

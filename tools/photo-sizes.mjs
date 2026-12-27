@@ -1,15 +1,18 @@
-// Keeps photo-sizes.json up to date: the real width and height of every photo a post uses.
+// Keeps photo-sizes.json up to date: the real width and height of every photo a post uses,
+// and of the square list thumbnail that goes with each post's first photo.
 //
 // It runs by itself before `npm run dev` and `npm run build`. To run it by hand:
 //
 //   node tools/photo-sizes.mjs
 //
 // It only looks up photos that are not in the file yet, so most runs do nothing.
-// Node built-ins only.
+// Looking a photo up also proves it is there: a mistyped address or a forgotten upload
+// stops the deploy build. Node built-ins only.
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { thumb } from "../lib/filters.js";
 
 const FIRST_BYTES = 65536;
 const AT_ONCE = 12;
@@ -83,8 +86,13 @@ function readExifOrientation(app1) {
   return 1;
 }
 
+// A Markdown photo: ![alt](address) or ![alt](<address>). The alt text may hold escaped or
+// paired square brackets, the address paired round ones, as Markdown allows.
+const PHOTO_LINE = /!\[(?:\\.|[^\[\]\\]|\[[^\]]*\])*\]\(\s*<?(https?:\/\/(?:[^\s()<>]|\([^\s()<>]*\))+)/g;
+
 /**
- * Every photo address used by a post: its `hero:` and its Markdown photo lines.
+ * Every photo address a post needs: its `hero:`, the hero's square list thumbnail, and
+ * its Markdown photo lines.
  * @param {string} srcDir
  * @returns {string[]} addresses without `?…`, sorted, each once
  */
@@ -99,10 +107,14 @@ export function collectPhotoUrls(srcDir) {
     const frontMatter = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(\r?\n|$)/.exec(text);
     if (frontMatter) {
       const hero = /^hero:[ \t]*(.+?)[ \t]*$/m.exec(frontMatter[1]);
-      if (hero) add(hero[1].replace(/^(["'])(.*)\1$/, "$2"));
+      if (hero) {
+        const url = hero[1].replace(/^(["'])(.*)\1$/, "$2");
+        add(url);
+        add(thumb(url)); // lists and "You may also like" show it, so it has to exist too
+      }
     }
     const body = frontMatter ? text.slice(frontMatter[0].length) : text;
-    for (const photo of body.matchAll(/!\[[^\]]*\]\(\s*<?(https?:\/\/[^\s)>]+)/g)) add(photo[1]);
+    for (const photo of body.matchAll(PHOTO_LINE)) add(photo[1]);
   }
   return [...found].sort();
 }
@@ -179,9 +191,12 @@ export async function updatePhotoSizes({ srcDir, indexPath, strict = false, fetc
 
   if (failed.length) {
     const list = failed.map((url) => `  ${url}  (${failures.get(url)})`).join("\n");
+    const thumbnailHint = failed.some((url) => /-large-square\.[a-z0-9]+$/i.test(url))
+      ? `\nA name ending in -large-square is the square list thumbnail that belongs next to a post's first photo.`
+      : "";
     const message =
       `Could not read the size of ${failed.length} photo${failed.length === 1 ? "" : "s"}:\n${list}\n` +
-      `Check the address for a typo, and that the photo is uploaded.`;
+      `Check the address for a typo, and that the photo is uploaded.${thumbnailHint}`;
     if (strict) throw new Error(message);
     console.warn(`[photo-sizes] ${message}\n[photo-sizes] Carrying on; these show without a size until they can be read.`);
   }

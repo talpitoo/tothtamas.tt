@@ -47,6 +47,22 @@ test("a photo whose size is not known yet still renders, without a size", () => 
   );
 });
 
+test("a photo rendered without a size is reported, with the file it is in", () => {
+  const seen = [];
+  const md = markdownIt({ html: true, typographer: false, linkify: false });
+  installPhotoRule(md, { sizes: { [WIDE]: [1600, 1067] }, ver: "1", onUnsized: (url, file) => seen.push([url, file]) });
+  md.render(`![Known](${WIDE})\n\n![New](https://images.tothtamas.tt/weblog/a/new.jpg?ver=3)\n\n![Local](/images/logo.png)`, { page: { inputPath: "./src/weblog/a.md" } });
+  assert.deepEqual(seen, [["https://images.tothtamas.tt/weblog/a/new.jpg", "./src/weblog/a.md"]]);
+});
+
+test("an address with letters outside ASCII finds its size", () => {
+  const address = "https://images.tothtamas.tt/weblog/a/tóth tamás.jpg".replace(" ", "-");
+  assert.match(
+    render(`![Accents](${address})`, { sizes: { [address]: [1067, 1600] } }),
+    /^<p><img class="img-responsive img-vertical" src="[^"]+" alt="Accents" width="1067" height="1600"><\/p>\n$/,
+  );
+});
+
 test("a version typed by the author is replaced, and the size is still found", () => {
   assert.equal(
     render(`![x](${WIDE}?ver=1)`),

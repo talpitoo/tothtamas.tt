@@ -21,6 +21,7 @@ npm test        # the checks the deploy runs
 
 1. **Upload the photos** to `images.tothtamas.tt`, as before. The first photo also needs its square
    thumbnail next to it, named `…-large-square.jpg`: the weblog list and "You may also like" use it.
+   The build checks that it is there.
 
 2. **Add one file**, `src/weblog/<address>.md`. The file name is the address:
    `src/weblog/bivouac.md` is `https://tothtamas.tt/weblog/bivouac/`.
@@ -45,7 +46,8 @@ npm test        # the checks the deploy runs
    ```
 
 3. **Look at it** with `npm run dev`. The first run looks up the size of the new photos and adds them
-   to `photo-sizes.json`. Commit that file together with the post.
+   to `photo-sizes.json`. Commit that file together with the post. (If you forget, the deploy looks
+   the sizes up again by itself.)
 
 4. **Push to `master`.** The site is tested, built and uploaded by itself (see [Deploy](#deploy)).
 
@@ -113,15 +115,16 @@ An `<img>` typed by hand keeps whatever address you typed.
 
 [.github/workflows/ftp-deploy.yml](.github/workflows/ftp-deploy.yml) does it on GitHub:
 
-- **Push to `master`:** runs `npm test`, builds, and uploads `_site/` to the hosting company over FTP.
+- **Push to `master`:** builds, runs `npm test`, and uploads `_site/` to the hosting company over FTP.
 - **Any other run** (the `eleventy-migration` branch, or "Run workflow" on another branch): the same,
   but the upload is a dry run. It lists what would be uploaded and changes nothing on the server.
 
 Only files that changed since the last deploy are uploaded. The upload removes a file from the
 server only if an earlier deploy put it there, so anything else in the folder is left alone.
 
-A new photo address that cannot be reached (a typo, or a photo not uploaded yet) stops the deploy
-with the address in the message, before anything goes live.
+A new photo that cannot be reached (a typo in the address, a photo not uploaded yet, or a first
+photo without its `-large-square` thumbnail) stops the deploy with the address in the message,
+before anything goes live.
 
 ### First deploy
 
