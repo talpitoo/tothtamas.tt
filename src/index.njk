@@ -1,0 +1,94 @@
+---
+layout: base.njk
+title: Tóth Tamás Photography
+ogImage: https://tothtamas.tt/archive/phoTTo.org/images/toth-tamas-tt.jpg
+script: minify-home
+footer: false
+# The home slider. One entry per slide, shown in this order; the first is the one visitors land on.
+# image and title are required. text, link and linkTitle are optional (link adds a "Read more").
+slides:
+  - image: "https://images.tothtamas.tt/portfolio/collections/singles/toth-tamas-pico-do-arieiro.jpg"
+    title: "Stairway to..."
+    text: "Pico do Arieiro, Madeira"
+  # parked slide, not shown:
+  # - image: "https://images.tothtamas.tt/weblog/snowman/toth-tamas-snowman-01.jpg"
+  #   title: "The snowman’s sin"
+  #   text: "We are all made of stardust."
+  #   link: "/weblog/the-snowmans-sin/"
+  #   linkTitle: "The snowman’s sin"
+  - image: "https://images.tothtamas.tt/weblog/six-months/toth-tamas-six-months-20-first-snow.jpg"
+    title: "Six months"
+    text: "There is no more compulsory military service in Serbia from 2011. So, I caught the last train to take these pictures. During the army, I lived in a parallel world starting from September 2008 for the following six months. It’s a different question whether I approve the army at all, though. Maybe one day I’ll write something about it, but for now let’s only see how it was."
+    link: "/weblog/six-months/"
+    linkTitle: "Six months"
+  - image: "https://images.tothtamas.tt/weblog/it/toth-tamas-it-01.jpg"
+    title: "IT"
+    text: "Good job."
+    link: "/weblog/it/"
+    linkTitle: "IT"
+  - image: "https://images.tothtamas.tt/weblog/toth-tamas-the-steadfast-tin-soldier.jpg"
+    title: "Perfect couple"
+    text: "They could be…"
+    link: "/weblog/the-steadfast-tin-soldier/"
+    linkTitle: "The Steadfast Tin Soldier"
+  - image: "https://images.tothtamas.tt/weblog/corporate/toth-tamas-blue-velvet.jpg"
+    title: "Blue velvet"
+  - image: "https://images.tothtamas.tt/weblog/indians/toth-tamas-indians-01.jpg"
+    title: "Indians"
+    text: "In Inđija, the name of the local American football team is “Indians”. I was invited to one of their matches."
+    link: "/weblog/indians/"
+    linkTitle: "Indians"
+  - image: "https://images.tothtamas.tt/weblog/lgbt-2010/toth-tamas-lgbt-2010-22.jpg"
+    title: "LGBT 2010"
+    text: "In 2001, the hooligans aggressively dispersed the first Gay Pride in Belgrade. The next attempt to organise the Pride was in 2009, but the government banned it. They succeeded for the first time to march in 2010, but only under the heavy guard of the regular and special police forces. Even so, the primitive mass led and coordinated by a part of the clergy and some demagogue, right-wing organizations clashed with the police and demolished Belgrade."
+    link: "/weblog/lgbt-2010/"
+    linkTitle: "LGBT 2010"
+  - image: "https://images.tothtamas.tt/portfolio/collections/singles/toth-tamas-good-friends.jpg"
+    title: "Pals"
+    text: "A homeless in Belgrade with his true friend."
+  - image: "https://images.tothtamas.tt/weblog/weddings/toth-tamas-weddings-jelena-and-nebojsa-bus.jpg"
+    title: "Jelena and Nebojša"
+    text: "Actually, I do not shoot weddings, but if you are a friend of my friends and if I can freely express myself, we can maybe make an arrangement ;)"
+    link: "/weblog/weddings/"
+    linkTitle: "Weddings"
+  - image: "https://images.tothtamas.tt/portfolio/collections/singles/toth-tamas-majstorica.jpg"
+    title: "Majstorica"
+    text: "If you travel by bus in Serbia and have anything to complain about, just shout “Majstore” (in Serbian: a common name for all who are responsible to do the job at the given situation). In this case “Majstorice” (feminine form)."
+  - image: "https://images.tothtamas.tt/portfolio/collections/singles/toth-tamas-starwars.jpg"
+    title: "StarWars"
+    text: "A rainy day or defense from an intergalactic attack?"
+  - image: "https://images.tothtamas.tt/portfolio/collections/alterego/toth-tamas-belgrade-on-my-palm.jpg"
+    title: "Belgrade on my palm"
+    text: "The hotel “Slavija” rooftop in Belgrade. I was lucky because the security guy left me alone so I could “take a walk around”. I found a ladder to the top of the roof and while looking for the best angle I get this improvised shoot."
+  - image: "https://images.tothtamas.tt/portfolio/collections/alterego/toth-tamas-speed-limit.jpg"
+    title: "Speed limit"
+    text: "As I was riding 60 km/h I noticed the sign limiting the speed to 50 km/h. Suddenly, I started braking, while holding out my camera. This slowed me down a bit, so at the moment of the exposure I was riding only 43 km/h. What do you think? :)"
+---
+<div id="home-carousel" class="carousel slide" data-ride="carousel">
+  <!-- Indicators -->
+  <ol class="carousel-indicators">
+{%- for slide in slides %}
+    <li data-target="#home-carousel" data-slide-to="{{ loop.index0 }}"{% if loop.first %} class="active"{% endif %}></li>
+{%- endfor %}
+  </ol>
+
+  <!-- Wrapper for slides -->
+  <div class="carousel-inner">
+{%- for slide in slides %}
+    <div class="item{% if loop.first %} active{% endif %}" style="background-image: url({{ slide.image | withVer(site.ver) }});">
+      <div class="carousel-caption">
+        <h2>{{ slide.title }}</h2>
+        <p>{{ slide.text }}{% if slide.link %} <a href="{{ slide.link }}" title="{{ slide.linkTitle }}">Read more</a>{% endif %}</p>
+      </div>
+    </div>
+{%- endfor %}
+  </div>
+
+  <!-- Controls -->
+  <a class="left carousel-control" href="#home-carousel" role="button" data-slide="prev">
+    <span>&lsaquo;</span>
+  </a>
+  <a class="right carousel-control" href="#home-carousel" role="button" data-slide="next">
+    <span>&rsaquo;</span>
+  </a>
+</div>

@@ -1,0 +1,81 @@
+{#
+  The shell every page shares. A page can set, in its front matter:
+    title           text of the <title> tag (posts get "Post title | Site name" by themselves)
+    ogImage         share image address (optional)
+    preload         a photo to preload (optional)
+    bodyClass       only for the few classes the stylesheet uses (see README)
+    script          "minify" (default) or "minify-home" (the home slider)
+    footer          false to leave out the ♥ footer
+#}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-G0L5KKYB5K"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+
+    gtag('config', 'G-G0L5KKYB5K');
+  </script>
+{% if preload %}
+  <link rel="preload" href="{{ preload }}" as="image">
+{% endif %}
+  <meta charset="utf-8">
+  <title>{{ title }}</title>
+  <meta name="description" content="Bending spacetime since 1982." />
+  <meta name="author" content="@talpitoo">
+  <meta name="viewport" content="width=device-width; initial-scale=1;" />
+{% if ogImage %}
+  <meta property="og:image" content="{{ ogImage }}" />
+{% endif %}
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/images/favicon-tt-black-bg.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400&display=swap" rel="stylesheet">
+
+  <!-- inline critical css: src/_includes/critical.css -->
+  <style>{{ criticalCss | safe }}</style>
+
+  <noscript>
+    <link href="/css/minify.css?ver={{ site.ver }}" rel="stylesheet" />
+  </noscript>
+
+  <meta name="google-site-verification" content="UMA_UoKpWCmvqY7BNPSv6Ba2qGNUWm8_RS4f6XLz06w" />
+  <link rel="dns-prefetch" href="https://images.tothtamas.tt">
+</head>
+
+<body{% if bodyClass %} class="{{ bodyClass }}"{% endif %}>
+  {% include "nav.njk" %}
+
+  {{ content | safe }}
+{% if footer != false %}
+  <div class="site-generator" role="contentinfo">
+    ♥</div>
+{% endif %}
+  <script>
+    // load css async https://github.com/filamentgroup/loadCSS
+    var ss = window.document.createElement("link");
+    var ref = window.document.getElementsByTagName("noscript")[0];
+    ss.rel = "stylesheet";
+    ss.href = "/css/minify.css?ver={{ site.ver }}";
+    ss.media = "only x";
+    ref.parentNode.insertBefore(ss, ref);
+    setTimeout(function() {
+      ss.media = "all";
+    });
+  </script>
+  <script type='text/javascript' src='https://ajax.googleapis.com/ajax/libs/jquery/1.9.1/jquery.min.js?ver={{ site.ver }}' defer='defer'></script>
+  <script type='text/javascript' src='/js/{{ script or "minify" }}.js?ver={{ site.ver }}' defer='defer'></script>
+</body>
+
+</html>
