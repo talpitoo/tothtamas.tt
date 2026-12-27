@@ -1,13 +1,12 @@
 name: Build & FTP Deploy
 
 # master: build, test, upload to the live site.
-# eleventy-migration and manual runs from other branches: build, test, and a dry run
-# of the upload, which lists what would be uploaded without changing the server.
+# Runs started by hand from another branch: build, test, and a dry run of the upload,
+# which lists what would be uploaded without changing the server.
 on:
   push:
     branches:
       - master
-      - eleventy-migration
   workflow_dispatch:
 
 permissions:
@@ -22,7 +21,7 @@ jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
     env:
-      # only used to tell whether the secrets have been added to the repository yet
+      # only used to tell whether the secrets are there
       FTP_SERVER: ${{ secrets.FTP_SERVER }}
     steps:
       - name: Checkout repo
@@ -46,7 +45,7 @@ jobs:
       - name: Test
         run: npm test
 
-      # only ./_site gets uploaded; skipped until the FTP secrets exist
+      # only ./_site gets uploaded; skipped when the FTP secrets are missing
       - name: FTP Deploy
         if: env.FTP_SERVER != ''
         uses: SamKirkland/FTP-Deploy-Action@v4.3.4
