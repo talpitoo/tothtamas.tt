@@ -213,6 +213,40 @@ test("comments: replies nest, anchors keep their numbers, avatars fall back to t
   assert.doesNotMatch(html, /<form|<textarea/, "there is no comment form");
 });
 
+// --- lists -------------------------------------------------------------------
+
+test("a list shows each post from its front matter: newest first, ties by order, counts, excerpts, nofollow", async () => {
+  const dated = (date, title, extra = "") => post({ title, extra }).replace("date: 2025-10-11", `date: ${date}`);
+  const { page } = await buildSite({
+    "weblog/weblog.11tydata.json": POST_LAYOUT,
+    "weblog/index.njk": `---\nlayout: base.njk\ntitle: Weblog\n---\n{% set posts = collections.weblog %}{% include "post-list.njk" %}`,
+    "weblog/old.md": dated("2011-10-23", "Old"),
+    "weblog/tie-b.md": dated("2013-11-16", "Tie B", "order: 2\n"),
+    "weblog/tie-a.md": dated("2013-11-16", "Tie A", "order: 1\n"),
+    "weblog/newest.md": dated("2025-10-11", TRICKY, 'plainTitle: "Tom and Jerry"\n'),
+    "weblog/quiet.md": dated("2012-01-01", "Quiet", "nofollow: true\n").replace('excerpt: "Words."', 'excerpt: ""'),
+    "weblog/newest.11tydata.json": JSON.stringify({ comments: [{ id: 1, author: "a", date: "d", html: "<p>x</p>" }] }),
+    "weblog/quiet.11tydata.json": JSON.stringify({
+      comments: [{ id: 2, author: "a", date: "d", html: "<p>x</p>", replies: [{ id: 3, author: "b", date: "d", html: "<p>y</p>" }] }],
+    }),
+  });
+  const html = page("/weblog/");
+  const titles = [...html.matchAll(/<h2>\s*<a href="([^"]+)"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1]);
+  assert.deepEqual(titles, ["/weblog/newest/", "/weblog/tie-a/", "/weblog/tie-b/", "/weblog/quiet/", "/weblog/old/"]);
+
+  assert.ok(html.includes(`<a href="/weblog/newest/">${TRICKY_HTML}</a>`));
+  assert.match(html, /<img src="[^"]+-10-large-square\.jpg\?ver=\d{8}" class="img-responsive" alt="Tom and Jerry"><\/a>/);
+  assert.match(html, /October, 11, 2025 \/ <a href="\/weblog\/newest\/#comments">1 comment<\/a>/);
+  assert.match(html, /<div class="meta-info">\s*October, 23, 2011\s*<\/div>\s*<p>Words\.<\/p>/, "no count without comments");
+
+  const entryStart = (slug) => html.lastIndexOf('<div class="post">', html.indexOf(`href="/weblog/${slug}/"`));
+  const quiet = html.slice(entryStart("quiet"), entryStart("old"));
+  assert.equal(quiet.split('rel="nofollow"').length - 1, 3, "thumbnail, title and comments links of a nofollow post");
+  assert.match(quiet, /<a href="\/weblog\/quiet\/#comments" rel="nofollow">2 comments<\/a>/);
+  assert.doesNotMatch(quiet, /<p>/, "an empty excerpt shows no paragraph");
+  assert.equal(html.split('rel="nofollow"').length - 1, 3, "only that post");
+});
+
 // --- the real site -----------------------------------------------------------
 
 test("the real site builds without the network and keeps every post", async () => {
@@ -223,4 +257,15 @@ test("the real site builds without the network and keeps every post", async () =
   assert.ok(page("/weblog/tt/").includes("<h3>7 Responses to &#8220;.tt&#8221;</h3>"));
   assert.ok(page("/bio/i-love-su/").includes('<body class="category-bio category-3">'));
   assert.ok(fs.existsSync(path.join(ROOT, "public/images/avatar-fallback.svg")));
+
+  const entries = (html) => html.split('<div class="post">').length - 1;
+  assert.equal(entries(page("/weblog/")), 67);
+  assert.equal(entries(page("/bio/")), 20);
+  assert.ok(page("/weblog/").includes('<body class="category-weblog">'));
+
+  // The 404 page is served at any address, so nothing in it may be relative.
+  const notFound = page("/404.html");
+  assert.ok(notFound.includes("<title>Page not found | Tóth Tamás Photography</title>"));
+  const relative = [...notFound.matchAll(/(?:href|src)=["']([^"']*)["']/g)].map((m) => m[1]).filter((u) => u !== "" && !/^(https?:|\/|#)/.test(u));
+  assert.deepEqual(relative, []);
 });

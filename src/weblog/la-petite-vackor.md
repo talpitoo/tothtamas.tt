@@ -3,6 +3,7 @@ title: "la petite Vackor"
 date: 2015-01-27
 hero: https://images.tothtamas.tt/weblog/la-petite-vackor/toth-tamas-la-petite-vackor-05.jpg
 excerpt: "Vackor (IPA: [vɒckor̩̂]) is a teenage food waste grinder with a constantly harrowing innocent gaze. She must be aware that she was adopted, so she acts like everything…"
+nofollow: true
 ---
 Vackor *(IPA: \[vɒckor̩̂])* is a teenage food waste grinder with a constantly harrowing innocent gaze. She must be aware that she was adopted, so she acts like everything in this world exists just to please her. She knows all street dogs by name and as she was found in the suburbs, she’s not afraid to tell any dog twice her size that she is always right.
 

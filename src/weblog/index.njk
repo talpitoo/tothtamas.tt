@@ -1,0 +1,21 @@
+---
+layout: base.njk
+title: Weblog
+bodyClass: category-weblog
+---
+<div class="container weblog">
+  <div class="row">
+    <div class="col-md-12">
+      <h1 class="text-uppercase">Weblog</h1>
+    </div>
+  </div>
+  <div class="row">
+    <div class="col-md-8" role="main">
+      {%- set posts = collections.weblog %}
+      {%- include "post-list.njk" %}
+    </div>
+    <div class="col-md-4">
+      {% include "sidebar.njk" %}
+    </div>
+  </div>
+</div>

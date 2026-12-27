@@ -7,6 +7,7 @@ related:
   - weblog/lgbt-2010
   - weblog/red-carpet
   - weblog/virtual-pride
+nofollow: true
 ---
 Gay prides are so *gay*. Snow pride is the new rainbow.\
 Tignes, France, the first gay pride in a ski resort.
