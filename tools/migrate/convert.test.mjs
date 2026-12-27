@@ -295,3 +295,10 @@ test("front matter is written so that any title survives YAML", () => {
     `---\ntitle: ".tt: \\"quoted\\" & #hash"\ndate: 2011-10-23\nhero: ${WIDE}\nexcerpt: "It’s – fine…"\nrelated:\n  - weblog/changelog\norder: 2\n---\n`,
   );
 });
+
+test("a post whose list entry is marked nofollow keeps that as a field", () => {
+  const { data } = convertPost(OLD_POST, { ...postOptions, nofollow: true });
+  assert.equal(data.nofollow, true);
+  assert.equal("nofollow" in convertPost(OLD_POST, postOptions).data, false);
+  assert.match(yamlFrontMatter(data), /\nnofollow: true\n---\n$/);
+});

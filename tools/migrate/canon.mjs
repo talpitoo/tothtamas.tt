@@ -53,8 +53,27 @@ const DEAD = [
   { where: ".commentlist .comment-body", ids: [/^div-comment-\d+$/] },
   { where: ".commentlist .comment-author", classes: ["comment-author", "vcard"] },
   { where: ".commentlist .comment-meta", classes: ["commentmetadata"] },
-  { where: ".commentlist img", classes: ["avatar", "avatar-90", "photo"] },
+  { where: ".commentlist img, .sidebar img", classes: ["avatar", "avatar-90", "photo"] },
+  {
+    // list entries; "category-weblog" matters on <body> only (.category-weblog .post), not on the entry itself
+    where: "div.post",
+    classes: [
+      /^post-\d+$/, "type-post", "status-publish", "format-standard", "hentry", "has-post-thumbnail",
+      "category-alterego", "category-weblog", "tag-featured",
+    ],
+  },
+  { where: '[role="main"]', classes: ["infinity-scroll-content"] },
 ];
+
+// Fix 11: what the shared head has where the old 404 page had its dead icon links.
+const SHELL_ICONS_AND_FONT = `
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/images/favicon-tt-black-bg.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400&display=swap" rel="stylesheet">`;
 
 // Inline CSS rules for things that appear on no page (design: Cleanup, CSS).
 const DEAD_INLINE_SELECTOR = /\.bloginfo-description|\.simplesocialbuttons?\b|\.ssb-button-/;
@@ -78,6 +97,34 @@ function applyAllowed($, ctx) {
       // the doubled `onmousedown onmousedown="ga(…)"` parses as one empty attribute
       if (value.trim() === "" || /\bga\(|\b_gaq\b/.test(value)) $(el).removeAttr(attr);
     });
+  }
+
+  const pathname = new URL(ctx.pageUrl).pathname;
+
+  // The hidden infinite-scroll block, and the page navigation when it is empty.
+  $("#infscr-loading").remove();
+  $(".blog_pagenavi").each((_, el) => {
+    if ($(el).children().length === 0 && $(el).text().trim() === "") $(el).remove();
+  });
+
+  // Fix 9: bio and 404 show the weblog's "Popular" list (theirs had drifted apart).
+  if ((pathname === "/bio/" || pathname === "/404.html") && ctx.weblogHtml) {
+    const weblog = cheerio.load(ctx.weblogHtml, { scriptingEnabled: false });
+    const popular = weblog(".sidebar .section").first();
+    popular.find("[href], [src]").each((_, el) => {
+      for (const attr of ["href", "src"]) {
+        const value = weblog(el).attr(attr);
+        if (value !== undefined) weblog(el).attr(attr, new URL(value, `${SITE}weblog/`).href);
+      }
+    });
+    $(".sidebar .section").first().replaceWith(weblog.html(popular));
+  }
+
+  // Fix 11: the 404 page takes the shared head.
+  if (pathname === "/404.html") {
+    $('head meta[name="application-name"], head meta[name^="msapplication-"]').remove();
+    $('head link[rel="apple-touch-icon"], head link[rel="icon"], head link[rel="shortcut icon"]').remove();
+    $("head").append(SHELL_ICONS_AND_FONT);
   }
 
   // Dead classes and ids.
@@ -109,7 +156,7 @@ function applyAllowed($, ctx) {
 
   // Avatars: a Gravatar that still loads keeps loading, with the local image as its fallback;
   // the others, whose MonsterID fallback is gone, show the local image.
-  $(".commentlist img").each((_, el) => {
+  $(".commentlist img, .sidebar img").each((_, el) => {
     const hash = /gravatar\.com\/avatar\/([0-9a-f]+)/.exec($(el).attr("src") ?? "")?.[1];
     if (!hash) return;
     if (WORKING_GRAVATARS.has(hash)) {
@@ -205,6 +252,8 @@ function attributes($, el, ctx) {
 function scriptText(text, ctx) {
   return text
     .replace(/[ \t\n\r\f]+/g, " ")
+    .replace(/ ?([(){};,.=]) ?/g, "$1") // layout around punctuation is not code
+    .replace(/(ss\.href=)/, "ss.href = ")
     .trim()
     .replace(/(ss\.href = ")([^"]+)(")/, (_, a, url, b) => a + resolve(url, ctx.pageUrl) + b);
 }
@@ -256,11 +305,17 @@ export function cssLines(css, ctx) {
       let selectors = prelude.split(",").map((s) => tidy(s).replace(/\s*([>+~])\s*/g, "$1"));
       if (ctx.side === "old") selectors = selectors.filter((s) => !DEAD_INLINE_SELECTOR.test(s));
       if (selectors.length === 0) continue;
+      selectors.sort(); // the order within a selector list changes nothing
       const declarations = body
         .split(";")
         .map((d) => tidy(d).replace(/^([-\w]+)\s*:\s*/, "$1:"))
         .filter(Boolean)
-        .map(fixUrls);
+        .map(fixUrls)
+        .map((d) =>
+          // The weblog page's copy had drifted from the others: a doubled !important (which
+          // voids the declaration until the stylesheet loads) and a three-value padding.
+          ctx.side === "old" ? d.replace(/!important !important$/, "!important").replace(/^padding:0 0 30px$/, "padding:0 0 30px 0") : d,
+        );
       lines.push(`${selectors.join(",")}{${declarations.join(";")}}`);
     }
     return lines;

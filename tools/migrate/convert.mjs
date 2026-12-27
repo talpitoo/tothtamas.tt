@@ -267,7 +267,7 @@ function comment($, li, workingGravatars) {
  * @param {string} html  the old post page
  * @param {{ path: string, sizes: object, excerpt: string, order?: number, workingGravatars?: Set<string>, shapeMismatches?: object[] }} options
  */
-export function convertPost(html, { path: postPath, sizes, excerpt, order, workingGravatars = WORKING_GRAVATARS, shapeMismatches }) {
+export function convertPost(html, { path: postPath, sizes, excerpt, order, nofollow, workingGravatars = WORKING_GRAVATARS, shapeMismatches }) {
   const $ = cheerio.load(html, { scriptingEnabled: false });
   const pageUrl = `${SITE}${postPath}/`;
   const post = $(".blog-post").first();
@@ -314,12 +314,13 @@ export function convertPost(html, { path: postPath, sizes, excerpt, order, worki
     ...(heroCaption ? { heroCaption } : {}),
     ...(heroAlt !== title ? { plainTitle: heroAlt } : {}),
     ...(order ? { order } : {}),
+    ...(nofollow ? { nofollow: true } : {}),
     ...(liveBodyClasses.length ? { bodyClass: liveBodyClasses.join(" ") } : {}),
   };
   return { data, body: markdown, comments, report: { blocks, wholeBodyFallback } };
 }
 
-const FIELD_ORDER = ["title", "date", "hero", "excerpt", "related", "heroCaption", "plainTitle", "order", "bodyClass"];
+const FIELD_ORDER = ["title", "date", "hero", "excerpt", "related", "heroCaption", "plainTitle", "order", "bodyClass", "nofollow"];
 
 export function yamlFrontMatter(data) {
   const lines = ["---"];
@@ -327,7 +328,7 @@ export function yamlFrontMatter(data) {
     if (!(key in data)) continue;
     const value = data[key];
     if (Array.isArray(value)) lines.push(`${key}:`, ...value.map((item) => `  - ${item}`));
-    else if (key === "date" || key === "hero" || key === "order" || key === "bodyClass") lines.push(`${key}: ${value}`);
+    else if (["date", "hero", "order", "bodyClass", "nofollow"].includes(key)) lines.push(`${key}: ${value}`);
     else lines.push(`${key}: ${JSON.stringify(value)}`);
   }
   lines.push("---");
@@ -359,7 +360,9 @@ export function readLists(baseline) {
       // Some alterego entries show no excerpt at all; those get an empty one.
       if (paragraph.length > 1 || paragraph.children().length) throw new Error(`${list}: unexpected excerpt markup for ${postPath}`);
       const dateText = /([A-Z][a-z]+, \d+, \d{4})/.exec($(el).find(".meta-info").text())[1];
-      entries.set(postPath, { list, position, excerpt: collapse(paragraph.text()).trim(), dateText });
+      // Three weblog entries carry rel="nofollow" on their links.
+      const nofollow = $(el).find("h2 a").attr("rel") === "nofollow";
+      entries.set(postPath, { list, position, excerpt: collapse(paragraph.text()).trim(), dateText, nofollow });
     });
   }
   return entries;
@@ -425,6 +428,7 @@ async function main() {
       sizes,
       excerpt,
       order: order.get(postPath),
+      nofollow: lists.get(postPath)?.nofollow,
       shapeMismatches,
     });
     const file = path.join(src, `${postPath}.md`);

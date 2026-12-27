@@ -374,3 +374,111 @@ test("allowed: a related link shows the target's title with its real punctuation
   // only there: body text keeps whatever punctuation it has
   differs(page(`<p>It's...</p>`), page(`<p>It’s…</p>`));
 });
+
+// --- allowed differences: lists, sidebar, 404 ---------------------------------
+
+const WEBLOG_URL = "https://tothtamas.tt/weblog/";
+const ENTRY_OLD = `<div class="post-2233 post type-post status-publish format-standard has-post-thumbnail hentry category-weblog tag-featured"><h2><a href="bivouac/">Bivouac </a></h2></div>`;
+const ENTRY_NEW = `<div class="post"><h2><a href="/weblog/bivouac/">Bivouac</a></h2></div>`;
+
+test("allowed: a list entry keeps only the class the stylesheet uses", () => {
+  same(page(ENTRY_OLD), page(ENTRY_NEW), WEBLOG_URL);
+  same(page(ENTRY_OLD.replace("category-weblog", "category-alterego")), page(ENTRY_NEW), WEBLOG_URL);
+  differs(page(ENTRY_OLD), page(ENTRY_NEW.replace(` class="post"`, "")), WEBLOG_URL);
+  differs(page(ENTRY_OLD), page(ENTRY_NEW.replace("post", "post hentry")), WEBLOG_URL);
+  // the 404 page's block is both a post and a blog-post, and stays both
+  differs(page(`<div class="post blog-post"><p>x</p></div>`), page(`<div class="blog-post"><p>x</p></div>`));
+});
+
+test("allowed: the hidden infinite-scroll leftovers and the empty page navigation are gone", () => {
+  same(
+    page(`<div class="col-md-8 infinity-scroll-content" role="main">${ENTRY_OLD}<div id="infscr-loading" style="display: none;"><img alt="Loading..." src="https://images.tothtamas.tt/ajax-loader.gif" style="display: none;"><div style="opacity: 1;"><em>You've reached the first post.</em></div></div></div>`),
+    page(`<div class="col-md-8" role="main">${ENTRY_NEW}</div>`),
+    WEBLOG_URL,
+  );
+  same(page(`<div role="main">${ENTRY_OLD}<div class="blog_pagenavi">\n   </div></div>`), page(`<div role="main">${ENTRY_NEW}</div>`), WEBLOG_URL);
+  // a page navigation with something in it would be a real loss
+  differs(page(`<div role="main">${ENTRY_OLD}<div class="blog_pagenavi"><a href="page/2/">2</a></div></div>`), page(`<div role="main">${ENTRY_NEW}</div>`), WEBLOG_URL);
+});
+
+const SIDEBAR_AVATAR_OLD = (hash) =>
+  `<div class="sidebar"><div class="section"><h3>Popular</h3></div><div class="section"><h3>Comments</h3><span class="pull-left"><img alt="" src="https://0.gravatar.com/avatar/${hash}?default=x&amp;s=90" class="avatar avatar-90 photo" width="90" height="90"></span></div></div>`;
+const SIDEBAR_AVATAR_NEW = (img) => `<div class="sidebar"><div class="section"><h3>Popular</h3></div><div class="section"><h3>Comments</h3><span class="pull-left">${img}</span></div></div>`;
+
+test("allowed: sidebar avatars are fixed the same way as comment avatars", () => {
+  same(page(SIDEBAR_AVATAR_OLD(WORKING)), page(SIDEBAR_AVATAR_NEW(GRAVATAR(WORKING))), WEBLOG_URL);
+  same(page(SIDEBAR_AVATAR_OLD(BROKEN)), page(SIDEBAR_AVATAR_NEW(LOCAL)), WEBLOG_URL);
+  differs(page(SIDEBAR_AVATAR_OLD(BROKEN)), page(SIDEBAR_AVATAR_NEW(GRAVATAR(BROKEN))), WEBLOG_URL);
+});
+
+const POPULAR = (items, prefix) =>
+  `<div class="sidebar"><div class="section"><h3>Popular</h3>${items
+    .map((slug) => `<div class="media"><a href="${prefix}${slug}/" class="noborder pull-left"><img src="https://images.tothtamas.tt/${slug}-thumbnail.jpg" alt="${slug}"></a><div class="media-body"><a href="${prefix}${slug}/" title="${slug}">${slug} (3)</a></div></div>`)
+    .join("")}</div><div class="section"><h3>Comments</h3><p>kept</p></div></div>`;
+const WEBLOG_HTML = page(POPULAR(["tt", "metallica", "oath"], ""));
+
+test("allowed (fix 9): bio and 404 show the weblog's Popular list", () => {
+  const withWeblog = (pageUrl) => (oldHtml, newHtml) =>
+    assert.deepEqual(canon(oldHtml, { pageUrl, side: "old", weblogHtml: WEBLOG_HTML }), canon(newHtml, { pageUrl, side: "new" }));
+  withWeblog("https://tothtamas.tt/bio/")(page(POPULAR(["tt", "oath", "red-carpet"], "../weblog/")), page(POPULAR(["tt", "metallica", "oath"], "/weblog/")));
+  withWeblog("https://tothtamas.tt/404.html")(
+    page(POPULAR(["tt", "oath", "red-carpet"], "weblog/"), HEAD_404_OLD),
+    page(POPULAR(["tt", "metallica", "oath"], "/weblog/"), HEAD_SHELL),
+  );
+  // the new page must show exactly the weblog's list
+  assert.notDeepEqual(
+    canon(page(POPULAR(["tt", "oath", "red-carpet"], "../weblog/")), { pageUrl: "https://tothtamas.tt/bio/", side: "old", weblogHtml: WEBLOG_HTML }),
+    canon(page(POPULAR(["tt", "oath", "red-carpet"], "/weblog/")), { pageUrl: "https://tothtamas.tt/bio/", side: "new" }),
+  );
+  // and the weblog page itself is compared as it is
+  assert.notDeepEqual(
+    canon(page(POPULAR(["tt", "oath", "red-carpet"], "")), { pageUrl: WEBLOG_URL, side: "old", weblogHtml: WEBLOG_HTML }),
+    canon(page(POPULAR(["tt", "metallica", "oath"], "/weblog/")), { pageUrl: WEBLOG_URL, side: "new" }),
+  );
+});
+
+const HEAD_404_OLD = `<meta name="application-name" content="tothtamas.tt" /><meta name="msapplication-TileColor" content="#000000" />
+  <meta name="msapplication-square70x70logo" content="images/tiny.png" />
+  <link rel="apple-touch-icon" sizes="152x152" href="images/apple-touch-icon-152-precomposed.png">
+  <link rel="icon" sizes="196x196" href="images/cover196x196.png" type="image/png">
+  <link rel="shortcut icon" sizes="16x16" href="favicon.ico" /><meta name="author" content="@talpitoo">`;
+const HEAD_SHELL = `<meta name="author" content="@talpitoo">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/images/favicon-tt-black-bg.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400&display=swap" rel="stylesheet">`;
+
+test("allowed (fix 11): the 404 page takes the shared head: the site's icons and web font instead of its dead icon links", () => {
+  same(page("", HEAD_404_OLD), page("", HEAD_SHELL), "https://tothtamas.tt/404.html");
+  differs(page("", HEAD_404_OLD), page("", HEAD_SHELL.replace(`<link rel="manifest" href="/site.webmanifest">`, "")), "https://tothtamas.tt/404.html");
+  differs(page("", HEAD_404_OLD), page("", HEAD_SHELL.replace(`<meta name="author" content="@talpitoo">`, "")), "https://tothtamas.tt/404.html");
+  // only the 404 page
+  differs(page("", HEAD_404_OLD), page("", HEAD_SHELL), WEBLOG_URL);
+});
+
+test("scripts are compared as code: how they are laid out does not matter, what they say does", () => {
+  same(
+    page(`<script>\n  function gtag() { dataLayer.push(arguments); }\n  var ss = window\n    .document\n    .createElement("link");\n</script>`),
+    page(`<script>function gtag(){dataLayer.push(arguments);} var ss = window.document.createElement("link");</script>`),
+  );
+  differs(page(`<script>gtag('config', 'G-G0L5KKYB5K');</script>`), page(`<script>gtag('config', 'G-OTHER');</script>`));
+  differs(page(`<script>var ss = 1;</script>`), page(`<script>var s = 1;</script>`));
+});
+
+test("the order of selectors in an inline CSS rule does not matter", () => {
+  same(page("", `<style>a:focus,a:hover{color:#c3c2c2}</style>`), page("", `<style>a:hover,a:focus{color:#c3c2c2}</style>`));
+  differs(page("", `<style>a:focus,a:hover{color:#c3c2c2}</style>`), page("", `<style>a:hover{color:#c3c2c2}</style>`));
+});
+
+test("allowed: the weblog page's drifted copy of the inline CSS gives way to the one copy", () => {
+  const drifted = `<style>@media screen and (max-width:979px){.navbar .nav{margin:0;padding:0 0 30px}.navbar .nav li a{height:auto;padding:10px 35px!important !important}}</style>`;
+  const single = `<style>@media screen and (max-width:979px){.navbar .nav{margin:0;padding:0 0 30px 0}.navbar .nav li a{height:auto;padding:10px 35px!important}}</style>`;
+  same(page("", drifted), page("", single), WEBLOG_URL);
+  differs(page("", drifted), page("", single.replace("35px", "36px")), WEBLOG_URL);
+  differs(page("", drifted), page("", single.replace("padding:0 0 30px 0", "padding:0 0 30px 5px")), WEBLOG_URL);
+  // the new page may not carry the broken form
+  differs(page("", single), page("", drifted), WEBLOG_URL);
+});
