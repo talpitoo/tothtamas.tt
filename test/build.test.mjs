@@ -212,3 +212,15 @@ test("comments: replies nest, anchors keep their numbers, avatars fall back to t
   assert.ok(html.includes(`<a href="#comment-5">2011/11/13 at 23:42</a>`));
   assert.doesNotMatch(html, /<form|<textarea/, "there is no comment form");
 });
+
+// --- the real site -----------------------------------------------------------
+
+test("the real site builds without the network and keeps every post", async () => {
+  const { pages, requests, page } = await build("src");
+  assert.deepEqual(requests, []);
+  const posts = pages.filter((p) => p.inputPath.endsWith(".md"));
+  assert.equal(posts.length, 88);
+  assert.ok(page("/weblog/tt/").includes("<h3>7 Responses to &#8220;.tt&#8221;</h3>"));
+  assert.ok(page("/bio/i-love-su/").includes('<body class="category-bio category-3">'));
+  assert.ok(fs.existsSync(path.join(ROOT, "public/images/avatar-fallback.svg")));
+});
