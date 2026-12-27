@@ -42,7 +42,7 @@ npm test        # the checks the deploy runs
 
    ![Bivouac](https://images.tothtamas.tt/weblog/bivouac/toth-tamas-bivouac-02.jpg)
 
-   <p class="caption">© Višnja 🍒</p>
+   <p class="caption">© John Doe</p>
    ```
 
 3. **Look at it** with `npm run dev`. The first run looks up the size of the new photos and adds them
@@ -135,7 +135,7 @@ An `<img>` typed by hand keeps whatever address you typed.
 [.github/workflows/ftp-deploy.yml](.github/workflows/ftp-deploy.yml) does it on GitHub:
 
 - **Push to `master`:** builds, runs `npm test`, and uploads `_site/` to the hosting company over FTP.
-- **Any other run** (the `eleventy-migration` branch, or "Run workflow" on another branch): the same,
+- **Started by hand on another branch** (*Actions → Build & FTP Deploy → Run workflow*): the same,
   but the upload is a dry run. It lists what would be uploaded and changes nothing on the server.
 
 Only files that changed since the last deploy are uploaded. The upload removes a file from the
@@ -145,16 +145,13 @@ A new photo that cannot be reached (a typo in the address, a photo not uploaded 
 photo without its `-large-square` thumbnail) stops the deploy with the address in the message,
 before anything goes live.
 
-### First deploy
+### What the upload needs
 
-1. Add three repository secrets under *Settings → Secrets and variables → Actions → Secrets*:
-   `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD`. `FTP_SERVER` is the host name alone, without
-   `ftp://` and without a port. Until the secrets exist the upload step is skipped.
-2. Check `server-dir` in the workflow. It is set to `/tothtamas.tt/public_html/`.
-3. Let the workflow run on the `eleventy-migration` branch: it runs on every push there, or start it
-   by hand (*Actions → Build & FTP Deploy → Run workflow*). That is a dry run: read the list of
-   files in its log.
-4. Merge to `master`. The first real upload sends everything, about 19 MB; later ones only what changed.
+Three repository secrets under *Settings → Secrets and variables → Actions → Secrets*:
+`FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD`. `FTP_SERVER` is the host name alone, without
+`ftp://` and without a port. When they are missing the upload step is skipped.
+
+The folder on the server is `server-dir` in the workflow, `/tothtamas.tt/public_html/`.
 
 ## What is where
 
@@ -167,5 +164,4 @@ lib/                  date and thumbnail helpers, the photo rule, the post check
 tools/photo-sizes.mjs keeps photo-sizes.json up to date (runs by itself)
 photo-sizes.json      width and height of every photo used
 test/                 the checks behind npm test
-tools/migrate/        temporary: the tools that compared the old site with this one
 ```

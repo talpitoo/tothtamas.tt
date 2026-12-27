@@ -18,7 +18,9 @@ check your work, and what is still open. State as of 2026-12-27.
 4. **Keep it simple.** One runtime dependency (`@11ty/eleventy`), no build pipeline for CSS or JS,
    no plugins. A post is one Markdown file. Resist adding machinery for a site that changes twice a year.
 5. **The repo is public.** Do not name the hosting company, the FTP host or the FTP user in any
-   file, commit message or pull request: write "the hosting company". The secrets live in GitHub.
+   file, commit message, issue or pull request: write "the hosting company". The secrets live in
+   GitHub. In examples (README, docs, tests) use made-up names such as John Doe, not the names of
+   real people that appear in the posts.
 
 ## Commands
 
@@ -136,9 +138,9 @@ site, with `fetch` replaced so any network use fails the test. Things to know:
 - Real-site checks take their numbers from the files in `src/`. **Writing a post must never
   require editing a test**: do not hard-code post counts or content.
 - Throwaway posts use photos that are on record (`KNOWN_PHOTO`, `KNOWN_HERO`).
-- An interrupted run can leave `test/tmp-site-*/` behind. Delete it; it is not ignored by git.
+- An interrupted run can leave `test/tmp-site-*/` behind. Git ignores it; delete it.
 - `test/deploy.test.mjs` pins the workflow: step order (build before test, test before upload),
-  the dry-run expression, the secrets guard.
+  the dry-run expression, the secrets guard, and that only a push to `master` starts it.
 
 Work test-first: write the failing test, watch it fail, then change the code.
 
@@ -148,11 +150,14 @@ A structural change should leave the site unchanged, and a content change should
 what was asked. Prove it rather than assume it:
 
 ```sh
-npm run build && cp -r _site /tmp/site-before   # before the change
+rm -rf _site && npm run build && cp -r _site /tmp/site-before   # before the change
 # … make the change …
-npm run build && diff -r /tmp/site-before _site  # read every line of the difference
+rm -rf _site && npm run build && diff -r /tmp/site-before _site  # read every line of the difference
 npm test
 ```
+
+Eleventy does not empty `_site/` before it builds, so a file you removed stays there from the
+last build. Delete the folder first, as above. The deploy always builds from a clean checkout.
 
 For anything visible, look at it: `npm run dev`, at phone width (375) and desktop width (1280).
 
@@ -161,13 +166,19 @@ For anything visible, look at it: `npm run dev`, at phone width (375) and deskto
 [.github/workflows/ftp-deploy.yml](.github/workflows/ftp-deploy.yml): install, build, test, then
 `SamKirkland/FTP-Deploy-Action` uploads `_site/` to `/tothtamas.tt/public_html/` at the hosting company.
 
-- On `master` the upload is real. On any other ref it is a dry run that lists what would be
-  uploaded. To rehearse a change: *Actions → Build & FTP Deploy → Run workflow* on your branch.
+- Only a push to `master` starts it, and there the upload is real. Started by hand on any other
+  branch it is a dry run that lists what would be uploaded. To rehearse a change:
+  *Actions → Build & FTP Deploy → Run workflow* on your branch, or
+  `gh workflow run "Build & FTP Deploy" --ref <branch>`.
 - Secrets `FTP_SERVER` (host name alone), `FTP_USERNAME`, `FTP_PASSWORD` are repository
   **secrets**, not variables. Without them the upload step is skipped and the run stays green.
 - Only changed files are uploaded, tracked by a state file the action keeps on the server. It
   deletes a server file only if an earlier deploy uploaded it. Anything else in the folder is
-  left alone, so files removed from the repo before the first deploy are still on the server.
+  left alone.
+- Nobody but the workflow has the FTP secrets. To remove a server file the deploy never uploaded,
+  the way that worked (2026-12-27, with the owner's go-ahead) was a throwaway branch with a
+  one-off workflow that runs on a push to that branch and sends an FTP `DELE` for the exact
+  paths with `curl --quote`; the branch is deleted afterwards and never merged.
 - The same pattern is used in the owner's `talpitoo/expect-astro`, `talpitoo/cv` and
   `talpitoo/talpitoo.com`.
 
@@ -179,37 +190,12 @@ Eleventy and lists every intended difference from the old site. The design and t
 [docs/superpowers/](docs/superpowers/). After the comparison was accepted, two things were added
 on purpose: the archived-content bar on the 20 alterego posts, and the search and share tags.
 
+The tools that compared the old site with the new one (`tools/migrate/`: page structure,
+files and links, screenshots, the stylesheet cleanup, the post converter) were removed after the
+release. They are in the git history up to the merge of pull request #1, last green at `8bf15fc`.
+
 ## Open
 
-**Cleanup after the first deploy** (a push to `master`; the pages themselves do not change):
-- Remove `tools/migrate/`. It compared the old site with the new one and was last green at commit
-  `8bf15fc`; it reports the two later additions as differences, as it should. Remove its line in the README.
-- Remove `eleventy-migration` from the workflow's branch list and its comment, and from the README
-  (the "Deploy" list and the "First deploy" section, which is history by then).
-- `docs/superpowers/`: keep or delete, the owner decides.
-- `public/images/tiny.png`, `square.png`, `wide.png`, `large.png` are unused.
-- On the server, by hand: `js/jquery-v1.9.1.min.js`, `images/loading-framed.gif`,
-  `images/progress.gif` are orphans from the old site.
-
-**Known gaps, none urgent:**
-- Two validation messages mislead: `title: 1984` reads "title is missing"; a quoted date is told
-  "write it like 2025-10-11".
-- The README does not mention: quoting `title` and `excerpt`; that a blank line inside an HTML
-  block hands the rest back to Markdown; that a photo line needs a blank line after an HTML line;
-  that a hand-typed `<img>` alone on a line gets no `<p>`; deleting a replaced photo's size line.
-- Workflow hardening: pin the FTP action to a commit, try `protocol: ftps`, consider failing the
-  run when a secret is missing.
-- `.gitignore` does not cover `test/tmp-site-*/`.
-- The preview does not say when it added lines to `photo-sizes.json`.
-- No drafts: an unfinished post must stay out of `master`.
-- A Markdown file outside the three post folders gets no layout until its folder has a data file.
-
-**Search and sharing, left as found:**
-- No `sitemap.xml` and no `<link rel="canonical">`.
-- The site's share picture is 400×267, small for a large preview card. A bigger one is a one-line
-  change in `site.json`.
-- The home, weblog, portfolio and contact pages and five alterego posts (`alien`, `homeless`,
-  `nessie`, `the-old-man-and-the-sea`, `triglav`) have no description of their own and show the
-  site's line. Only the owner can write those.
-- The home page has no `<h1>`.
-- One post (`dolomites-part-one`) has a decorative `<title>`; search engines read it literally.
+What is left, including the decisions that are the owner's, is the checklist in
+[issue #2](https://github.com/talpitoo/tothtamas.tt/issues/2). Keep the list there, not here:
+tick what you finish and add what you find.

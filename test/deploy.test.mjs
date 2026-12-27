@@ -27,4 +27,5 @@ test("the upload is a dry run everywhere but on master, and waits for the secret
   assert.ok(workflow.includes("if: env.FTP_SERVER != ''"));
   assert.ok(workflow.includes("local-dir: ./_site/"));
   assert.doesNotMatch(workflow, /pull_request/);
+  assert.match(workflow, /on:\n  push:\n    branches:\n      - master\n  workflow_dispatch:\n/, "a push runs the workflow on master only; other branches are started by hand");
 });
