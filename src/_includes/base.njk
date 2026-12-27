@@ -2,12 +2,18 @@
   The shell every page shares. A page can set, in its front matter:
     title           its name; the <title> becomes "name | site name" (the home page sets none)
     hero            a post's main photo; it is also preloaded and used as the share image
-    ogImage         share image for a page without a hero (optional)
+    description     one line for search engines and share previews. Without it a post gives
+                    its excerpt, and any other page the site's line (site.json)
+    ogImage         share image for a page without a hero. Without it: the site's (site.json)
+    plainTitle      a post's title in plain letters; share previews use it when it is set
     bodyClass       only for the few classes the stylesheet uses (see README)
     script          "minify" (default) or "minify-home" (the home slider)
     footer          false to leave out the ♥ footer
 #}
 {%- set heroUrl = (hero | withVer(site.ver)) if hero else "" -%}
+{%- set shareText = description or excerpt or site.description -%}
+{%- set shareImage = ogImage or hero or site.ogImage -%}
+{%- set shareSize = shareImage | photoSize -%}
 <!DOCTYPE html>
 <html lang="en">
 
@@ -26,12 +32,23 @@
 {% endif %}
   <meta charset="utf-8">
   <title>{% if title %}{{ title }} | {% endif %}{{ site.name }}</title>
-  <meta name="description" content="Bending spacetime since 1982." />
+  <meta name="description" content="{{ shareText }}" />
   <meta name="author" content="@talpitoo">
   <meta name="viewport" content="width=device-width; initial-scale=1;" />
-{% if ogImage or hero %}
-  <meta property="og:image" content="{{ ogImage or hero }}" />
-{% endif %}
+  <meta property="og:site_name" content="{{ site.name }}" />
+  <meta property="og:type" content="{{ ogType or "website" }}" />
+  <meta property="og:title" content="{{ plainTitle or title or site.name }}" />
+  <meta property="og:description" content="{{ shareText }}" />
+{#- The 404 page is served at whatever address was asked for, so it names none of its own. #}
+{%- if not page.url.endsWith(".html") %}
+  <meta property="og:url" content="{{ site.url }}{{ page.url }}" />
+{%- endif %}
+  <meta property="og:image" content="{{ shareImage }}" />
+{%- if shareSize %}
+  <meta property="og:image:width" content="{{ shareSize[0] }}" />
+  <meta property="og:image:height" content="{{ shareSize[1] }}" />
+{%- endif %}
+  <meta name="twitter:card" content="summary_large_image" />
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
 

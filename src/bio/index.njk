@@ -2,6 +2,9 @@
 layout: base.njk
 title: Bio
 bodyClass: category-bio category-3
+# The text and the photo at the top of the page; search engines and share previews show the same two.
+description: "Tamás is a passionate, all season-biker. Goes nowhere without a bike and his camera. Was born in Subotica in 1982, upside down."
+ogImage: https://images.tothtamas.tt/portfolio/collections/alterego/mila-lica-toth-tamas-critical-mass-belgrade.jpg
 ---
 <div class="container weblog">
   <div class="row">
@@ -13,10 +16,10 @@ bodyClass: category-bio category-3
     <div role="main" class="col-md-8">
       <div class="blog-post">
         <div class="post-thumbnail">
-          <img src="https://images.tothtamas.tt/portfolio/collections/alterego/mila-lica-toth-tamas-critical-mass-belgrade.jpg" alt="critical mass Belgrade" title="critical mass Belgrade" class="img-responsive" />
+          <img src="{{ ogImage }}" alt="critical mass Belgrade" title="critical mass Belgrade" class="img-responsive" />
           <p class="caption">&copy; Milalica</p>
         </div>
-        <p>Tamás is a passionate, all season-biker. Goes nowhere without a bike and his camera. Was born in Subotica in 1982, upside down.</p>
+        <p>{{ description }}</p>
       </div>
       {%- set posts = collections.alterego %}
       {%- include "post-list.njk" %}

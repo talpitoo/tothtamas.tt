@@ -52,7 +52,9 @@ npm test        # the checks the deploy runs
 4. **Push to `master`.** The site is tested, built and uploaded by itself (see [Deploy](#deploy)).
 
 The post appears at the top of the weblog list on its own: lists are sorted by `date`, newest first.
-Posts in `src/portfolio/alterego/` are listed on the bio page the same way.
+Posts in `src/portfolio/alterego/` are listed on the bio page the same way. They, and every post in
+`src/bio/`, also show the pink "You are looking at archived content." bar: it comes with the folder
+(the `bodyClass` line in the folder's `*.11tydata.json`), so there is nothing to add to the post.
 
 ### The fields at the top
 
@@ -61,13 +63,14 @@ Posts in `src/portfolio/alterego/` are listed on the bio page the same way.
 | `title` | required | The heading, the browser tab title and the name in lists. |
 | `date` | required | `2025-10-11`. Shown as "October, 11, 2025" and used for sorting. |
 | `hero` | required | Full address of the first, large photo. Also the thumbnail (`-large-square`) and the share image. |
-| `excerpt` | required | The text under the title in lists. May be `""`. |
+| `excerpt` | required | The text under the title in lists. Search engines and share previews show it too. May be `""`. |
 | `related` | optional | "You may also like": hand-picked posts, written as `weblog/<address>` or `portfolio/alterego/<address>`. Three fill a row. |
 | `heroCaption` | optional | A caption under the first photo. HTML allowed. |
-| `plainTitle` | optional | Plain wording of the title for photo alt text, when the title is written in decorative characters ("ᑐ O L O ᗰ I ᒣ ᑕ S"). |
+| `plainTitle` | optional | Plain wording of the title for photo alt text and share previews, when the title is written in decorative characters ("ᑐ O L O ᗰ I ᒣ ᑕ S"). |
+| `description` | optional | Only when search engines and share previews should show something other than the excerpt. |
 | `order` | optional | Only for posts that share a date: the lower number is listed first. |
 | `nofollow` | optional | `true` adds `rel="nofollow"` to the post's links in lists. |
-| `bodyClass` | optional | Extra class on `<body>`, for a post that needs its own CSS hook. |
+| `bodyClass` | optional | Class on `<body>`, for a post that needs its own CSS hook. It replaces the folder's, so it also decides whether the archived-content bar shows. |
 
 The build stops and names the file and the field when a required one is missing, or when a
 `related` entry points at a post that does not exist.
@@ -103,6 +106,22 @@ A new post has none and needs no such file.
 
 **A new one-off page:** add `src/<address>/index.njk` starting with `layout: base.njk` and a `title`,
 then write the page's own HTML. `src/contact/index.njk` is a short example.
+
+## Search and share previews
+
+Every page tells search engines and share previews (Facebook, X, chat apps) three things. They are
+written by [src/_includes/base.njk](src/_includes/base.njk); nothing has to be typed per page.
+
+| | A post | Any other page |
+|---|---|---|
+| Title | `plainTitle` if set, else `title` | `title` (the home page: the site's name) |
+| Description | `excerpt` (or `description`, if set) | `description` at the top of the page file |
+| Picture | `hero` | `ogImage` at the top of the page file |
+
+Where a page has no description or picture of its own, the site's are used: `description` and
+`ogImage` in [src/_data/site.json](src/_data/site.json). Today the site's description stands in on
+the home, weblog, portfolio and contact pages and on the five posts with an empty `excerpt`; the
+site's picture on the home, weblog and portfolio pages.
 
 ## Change `ver`
 
@@ -142,7 +161,7 @@ before anything goes live.
 ```
 src/                  pages and posts
 src/_includes/        shared templates: page shell, navigation, post, lists, comments, sidebar
-src/_data/site.json   site name, address, ver
+src/_data/site.json   site name, address, ver, the default description and share picture
 public/               files copied as they are: css, js, images, archive
 lib/                  date and thumbnail helpers, the photo rule, the post checks
 tools/photo-sizes.mjs keeps photo-sizes.json up to date (runs by itself)

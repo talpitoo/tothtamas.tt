@@ -200,6 +200,70 @@ test("a post page: title, date, hero, share image, and titles with special chara
   assert.match(tt, /alt="I love SU"><\/a><a href="\/weblog\/love\/">I ♥ SU<\/a>/, "a decorative title uses its plain form for alt text");
 });
 
+// --- search and share previews -----------------------------------------------
+
+const SITE = JSON.parse(fs.readFileSync(path.join(ROOT, "src/_data/site.json"), "utf8"));
+const meta = (html, name) => [...html.matchAll(new RegExp(`<meta (?:name|property)="${name}" content="([^"]*)" />`, "g"))].map((m) => m[1]);
+
+test("search and share previews: a post gives its excerpt, plain title and hero", async () => {
+  const { page } = await buildSite({
+    "weblog/weblog.11tydata.json": POST_LAYOUT,
+    "weblog/shared.md": post({ title: "ᑐ O L O", extra: 'plainTitle: "Dolomites & more"\n' }).replace('excerpt: "Words."', `excerpt: 'He said "hi" & left…'`),
+    "weblog/silent.md": post({ title: "Silent" }).replace('excerpt: "Words."', 'excerpt: ""'),
+    "weblog/own.md": post({ title: "Own", extra: 'description: "Written for search."\n' }),
+  });
+  const html = page("/weblog/shared/");
+  assert.ok(html.includes("<title>ᑐ O L O | Tóth Tamás Photography</title>"), "the browser tab keeps the title as written");
+  assert.deepEqual(meta(html, "description"), ["He said &quot;hi&quot; &amp; left…"]);
+  assert.deepEqual(meta(html, "og:description"), ["He said &quot;hi&quot; &amp; left…"]);
+  assert.deepEqual(meta(html, "og:title"), ["Dolomites &amp; more"], "a decorative title is shared in its plain form");
+  assert.deepEqual(meta(html, "og:type"), ["article"]);
+  assert.deepEqual(meta(html, "og:url"), ["https://tothtamas.tt/weblog/shared/"]);
+  assert.deepEqual(meta(html, "og:site_name"), ["Tóth Tamás Photography"]);
+  assert.deepEqual(meta(html, "og:image"), [KNOWN_HERO]);
+  assert.deepEqual(meta(html, "og:image:width"), ["1600"]);
+  assert.deepEqual(meta(html, "og:image:height"), ["1067"]);
+  assert.deepEqual(meta(html, "twitter:card"), ["summary_large_image"]);
+
+  assert.deepEqual(meta(page("/weblog/silent/"), "description"), [SITE.description], "a post without an excerpt falls back to the site's line");
+  assert.deepEqual(meta(page("/weblog/own/"), "description"), ["Written for search."], "description, when set, wins over the excerpt");
+  assert.deepEqual(meta(page("/weblog/own/"), "og:title"), ["Own"]);
+});
+
+test("search and share previews: a page gives its own description and picture, or the site's", async () => {
+  assert.equal(typeof SITE.description, "string");
+  assert.match(SITE.ogImage, /^https:\/\//);
+  const { page } = await buildSite({
+    "index.njk": "---\nlayout: base.njk\n---\nHome",
+    "about/index.njk": `---\nlayout: base.njk\ntitle: About\ndescription: "About me."\nogImage: https://images.tothtamas.tt/x/about.jpg\n---\nAbout`,
+    "plain/index.njk": "---\nlayout: base.njk\ntitle: Plain\n---\nPlain",
+    "404.njk": "---\nlayout: base.njk\npermalink: 404.html\ntitle: Page not found\n---\nNothing",
+  });
+
+  const about = page("/about/");
+  assert.deepEqual(meta(about, "description"), ["About me."]);
+  assert.deepEqual(meta(about, "og:description"), ["About me."]);
+  assert.deepEqual(meta(about, "og:title"), ["About"]);
+  assert.deepEqual(meta(about, "og:type"), ["website"]);
+  assert.deepEqual(meta(about, "og:url"), ["https://tothtamas.tt/about/"]);
+  assert.deepEqual(meta(about, "og:image"), ["https://images.tothtamas.tt/x/about.jpg"]);
+  assert.deepEqual(meta(about, "og:image:width"), [], "no size is claimed for a picture that was never measured");
+
+  const plain = page("/plain/");
+  assert.deepEqual(meta(plain, "description"), [SITE.description]);
+  assert.deepEqual(meta(plain, "og:image"), [SITE.ogImage]);
+
+  const home = page("/");
+  assert.ok(home.includes("<title>Tóth Tamás Photography</title>"));
+  assert.deepEqual(meta(home, "og:title"), ["Tóth Tamás Photography"]);
+  assert.deepEqual(meta(home, "og:url"), ["https://tothtamas.tt/"]);
+
+  // The 404 page is served at whatever address was asked for, so it names none of its own.
+  const notFound = page("/404.html");
+  assert.deepEqual(meta(notFound, "og:url"), []);
+  assert.deepEqual(meta(notFound, "description"), [SITE.description]);
+});
+
 test("comments: replies nest, anchors keep their numbers, avatars fall back to the local image", async () => {
   const { page } = await buildSite({
     "weblog/weblog.11tydata.json": POST_LAYOUT,
@@ -300,6 +364,28 @@ function checkRealSite({ pages, requests, page }, src) {
   assert.equal(entries(page("/weblog/")), markdownFiles(path.join(src, "weblog")), "the weblog lists every weblog post");
   assert.equal(entries(page("/bio/")), markdownFiles(path.join(src, "portfolio/alterego")), "the bio page lists every alterego post");
   assert.ok(page("/weblog/").includes('<body class="category-weblog">'));
+
+  // The pink "You are looking at archived content." bar hangs on these two body classes.
+  // The bio page, the portfolio page and every post listed on the bio page show it; weblog posts do not.
+  const body = (p) => p.content.match(/<body[^>]*>/)[0];
+  for (const p of posts) {
+    const archived = p.url.startsWith("/portfolio/alterego/") || p.url.startsWith("/bio/");
+    assert.equal(body(p), archived ? '<body class="category-bio category-3">' : "<body>", `${p.url}: archived-content bar`);
+  }
+  assert.ok(page("/bio/").includes('<body class="category-bio category-3">'));
+  assert.ok(page("/portfolio/").includes('<body class="category-portfolio category-6">'));
+
+  // Every page says what it is to search engines and share previews: a title, a description, a picture.
+  for (const p of pages) {
+    assert.match(p.content, /<title>[^<]+<\/title>/, `${p.url}: title`);
+    for (const name of ["description", "og:title", "og:description", "og:image", "og:type", "twitter:card"]) {
+      const values = meta(p.content, name);
+      assert.equal(values.length, 1, `${p.url}: exactly one ${name}`);
+      assert.notEqual(values[0].trim(), "", `${p.url}: ${name} is not empty`);
+    }
+    assert.match(meta(p.content, "og:image")[0], /^https:\/\//, `${p.url}: the share picture is a full address`);
+    assert.equal(meta(p.content, "og:description")[0], meta(p.content, "description")[0], `${p.url}: one description for search and share`);
+  }
 
   // The 404 page is served at any address, so nothing in it may be relative.
   const notFound = page("/404.html");

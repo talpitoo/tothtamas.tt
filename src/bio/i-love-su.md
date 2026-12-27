@@ -5,7 +5,6 @@ hero: https://images.tothtamas.tt/bio/i-love-su.jpg
 excerpt: "For the rest of the story come and visit my little green hometown, Subotica!"
 related:
   - portfolio/alterego/local-patriot
-bodyClass: category-bio category-3
 ---
 For the rest of the story come and visit my little green hometown, Subotica!
 
