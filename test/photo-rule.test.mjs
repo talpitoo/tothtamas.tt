@@ -61,6 +61,13 @@ test("alt text with quotes, ampersands and emphasis is escaped once", () => {
   );
 });
 
+test("escaped characters and entities in alt text are kept, not dropped", () => {
+  assert.equal(
+    render(`![SELECT \\* FROM a\\_b; 1 &lt; 2 &amp; \\[x\\] &copy;](${WIDE})`),
+    `<p><img class="img-responsive" src="${WIDE}?ver=27122026" alt="SELECT * FROM a_b; 1 &lt; 2 &amp; [x] ©" width="1600" height="1067"></p>\n`,
+  );
+});
+
 test("a Markdown title becomes a title attribute", () => {
   assert.equal(
     render(`![x](${WIDE} "Tom & Jerry")`),

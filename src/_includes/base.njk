@@ -1,12 +1,13 @@
 {#
   The shell every page shares. A page can set, in its front matter:
-    title           text of the <title> tag (posts get "Post title | Site name" by themselves)
-    ogImage         share image address (optional)
-    preload         a photo to preload (optional)
+    title           its name; the <title> becomes "name | site name" (the home page sets none)
+    hero            a post's main photo; it is also preloaded and used as the share image
+    ogImage         share image for a page without a hero (optional)
     bodyClass       only for the few classes the stylesheet uses (see README)
     script          "minify" (default) or "minify-home" (the home slider)
     footer          false to leave out the ♥ footer
 #}
+{%- set heroUrl = (hero | withVer(site.ver)) if hero else "" -%}
 <!DOCTYPE html>
 <html lang="en">
 
@@ -20,16 +21,16 @@
 
     gtag('config', 'G-G0L5KKYB5K');
   </script>
-{% if preload %}
-  <link rel="preload" href="{{ preload }}" as="image">
+{% if heroUrl %}
+  <link rel="preload" href="{{ heroUrl }}" as="image">
 {% endif %}
   <meta charset="utf-8">
-  <title>{{ title }}</title>
+  <title>{% if title %}{{ title }} | {% endif %}{{ site.name }}</title>
   <meta name="description" content="Bending spacetime since 1982." />
   <meta name="author" content="@talpitoo">
   <meta name="viewport" content="width=device-width; initial-scale=1;" />
-{% if ogImage %}
-  <meta property="og:image" content="{{ ogImage }}" />
+{% if ogImage or hero %}
+  <meta property="og:image" content="{{ ogImage or hero }}" />
 {% endif %}
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">

@@ -1,0 +1,11 @@
+{#
+  A commenter's picture. With a Gravatar hash it loads the Gravatar and swaps in the
+  local image if that ever stops working; without one it shows the local image.
+#}
+{% macro avatar(gravatar) -%}
+{% if gravatar -%}
+<img alt="" src="https://www.gravatar.com/avatar/{{ gravatar }}?s=90&amp;d=404" height="90" width="90" onerror="this.onerror=null;this.src='/images/avatar-fallback.svg'">
+{%- else -%}
+<img alt="" src="/images/avatar-fallback.svg" height="90" width="90">
+{%- endif %}
+{%- endmacro %}

@@ -1,0 +1,33 @@
+{#
+  The comments of a post, read-only. They live beside the post in <post>.11tydata.json.
+#}
+{% from "avatar.njk" import avatar %}
+{% macro thread(comment) %}
+<li{% if comment.replies %} class="parent"{% endif %} id="comment-{{ comment.id }}">
+  <div class="comment-body">
+    <div>
+      {{ avatar(comment.gravatar) }} <cite class="fn">{% if comment.url %}<a href="{{ comment.url }}" rel="external nofollow" class="url">{{ comment.author }}</a>{% else %}{{ comment.author }}{% endif %}</cite> <span class="says">says:</span>
+    </div>
+    <div class="comment-meta"><a href="#comment-{{ comment.id }}">{{ comment.date }}</a></div>
+    {{ comment.html | safe }}
+  </div>
+  {%- if comment.replies %}
+  <ul class="children">
+    {%- for reply in comment.replies %}
+    {{ thread(reply) }}
+    {%- endfor %}
+  </ul>
+  {%- endif %}
+</li>
+{%- endmacro %}
+{% if comments and comments.length %}
+{% set total = comments | commentCount %}
+<div class="sidebar-comments" id="comments">
+  <h3>{% if total == 1 %}One Response{% else %}{{ total }} Responses{% endif %} to &#8220;{{ title }}&#8221;</h3>
+  <ol class="commentlist">
+    {%- for comment in comments %}
+    {{ thread(comment) }}
+    {%- endfor %}
+  </ol>
+</div>
+{% endif %}

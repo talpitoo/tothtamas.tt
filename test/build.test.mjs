@@ -1,7 +1,13 @@
-// Builds a small fixture through the real eleventy.config.js.
+// Builds small throwaway sites, and the real one, through the real eleventy.config.js
+// and the real templates. Nothing here uses the network: fetch is replaced while building.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import Eleventy from "@11ty/eleventy";
+
+const ROOT = path.resolve(import.meta.dirname, "..");
+const KNOWN_PHOTO = "https://images.tothtamas.tt/weblog/bivouac/toth-tamas-bivouac-10.jpg"; // 1600×1200 in photo-sizes.json
 
 async function build(input) {
   const realFetch = globalThis.fetch;
@@ -18,16 +24,71 @@ async function build(input) {
       source: "cli",
     });
     const pages = await eleventy.toJSON();
-    return { pages, requests };
+    return { pages, requests, page: (url) => pages.find((p) => p.url === url)?.content };
   } finally {
     globalThis.fetch = realFetch;
   }
 }
 
+/** Build a throwaway site made of the real templates and the given files. */
+async function buildSite(files) {
+  const dir = fs.mkdtempSync(path.join(ROOT, "test", "tmp-site-"));
+  try {
+    fs.cpSync(path.join(ROOT, "src/_includes"), path.join(dir, "_includes"), { recursive: true });
+    fs.cpSync(path.join(ROOT, "src/_data"), path.join(dir, "_data"), { recursive: true });
+    for (const [name, text] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+      fs.writeFileSync(path.join(dir, name), text);
+    }
+    return await build(path.relative(ROOT, dir));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** Expect the build to stop; returns the message. Eleventy also marks the process as failed, which we undo. */
+async function buildFails(files) {
+  let message = "";
+  await assert.rejects(buildSite(files), (err) => {
+    message = `${err.message}\n${err.originalError?.message ?? ""}\n${err.cause?.message ?? ""}`;
+    return true;
+  });
+  assert.equal(process.exitCode, 1, "a failed build makes `npm run build` exit non-zero");
+  process.exitCode = undefined;
+  return message;
+}
+
+const post = ({ title = "A post", extra = "", body = "Words.\n" } = {}) =>
+  `---\ntitle: ${JSON.stringify(title)}\ndate: 2025-10-11\nhero: ${KNOWN_PHOTO}\nexcerpt: "Words."\n${extra}---\n${body}`;
+const POST_LAYOUT = JSON.stringify({ layout: "post.njk" });
+
+// --- custom markup and the photo rule ----------------------------------------
+
+const CUSTOM_BODY = `A paragraph with {{ curly }} braces, a {% tag %} and a {# comment #}.
+
+<style>
+  .post h1 { color: #f0f; }
+  .post p::before { content: "{{ still not a template }}"; }
+</style>
+
+![Bivouac](${KNOWN_PHOTO})
+
+<div class="embed-responsive embed-responsive-16by9">
+    <iframe class="embed-responsive-item" src="https://www.youtube.com/embed/abc?rel=0&amp;showinfo=0" allowfullscreen></iframe>
+</div>
+
+<p><img class="img-responsive my-own" src="https://images.tothtamas.tt/weblog/a/by-hand.jpg?ver=1" alt='By hand' title="Mine" width="10" height="20" /></p>
+
+    Four spaces of indent do not make a code block.
+`;
+
 test("a post's custom markup reaches the page byte for byte, and photo lines follow the photo rule", async () => {
-  const { pages, requests } = await build("test/fixtures/site");
-  const page = pages.find((p) => p.inputPath.endsWith("custom.md"));
-  assert.ok(page, "the fixture was built");
+  const { page, requests } = await buildSite({
+    "weblog/weblog.11tydata.json": POST_LAYOUT,
+    "weblog/custom.md": post({ body: CUSTOM_BODY }),
+  });
+  const html = page("/weblog/custom/");
+  assert.ok(html, "the post was built at /weblog/custom/");
 
   const kept = [
     "<p>A paragraph with {{ curly }} braces, a {% tag %} and a {# comment #}.</p>",
@@ -36,21 +97,118 @@ test("a post's custom markup reaches the page byte for byte, and photo lines fol
     `<p><img class="img-responsive my-own" src="https://images.tothtamas.tt/weblog/a/by-hand.jpg?ver=1" alt='By hand' title="Mine" width="10" height="20" /></p>`,
     "<p>Four spaces of indent do not make a code block.</p>",
   ];
-  for (const piece of kept) assert.ok(page.content.includes(piece), `missing:\n${piece}\n\nin:\n${page.content}`);
+  for (const piece of kept) assert.ok(html.includes(piece), `missing:\n${piece}`);
 
   assert.match(
-    page.content,
+    html,
     /<p><img class="img-responsive" src="https:\/\/images\.tothtamas\.tt\/weblog\/bivouac\/toth-tamas-bivouac-10\.jpg\?ver=\d{8}" alt="Bivouac" width="1600" height="1200"><\/p>/,
   );
   assert.deepEqual(requests, [], "a build whose photos are all in photo-sizes.json makes no request");
 });
 
 test("a build stops, naming the photo, when a new photo cannot be read", async () => {
-  await assert.rejects(build("test/fixtures/missing-photo"), (err) => {
-    const text = `${err.message}\n${err.originalError?.message ?? ""}\n${err.cause?.message ?? ""}`;
-    return text.includes("https://images.tothtamas.tt/does-not-exist/never-uploaded.jpg");
+  const message = await buildFails({
+    "weblog/new.md": post({ body: "![Nope](https://images.tothtamas.tt/does-not-exist/never-uploaded.jpg)\n" }),
   });
-  // Eleventy marks the process as failed, which is what makes `npm run build` exit non-zero.
-  assert.equal(process.exitCode, 1);
-  process.exitCode = undefined; // expected here; do not fail the test run over it
+  assert.ok(message.includes("https://images.tothtamas.tt/does-not-exist/never-uploaded.jpg"), message);
+});
+
+// --- front matter ------------------------------------------------------------
+
+test("a build stops, naming the file and the field, when a post lacks its date", async () => {
+  const message = await buildFails({
+    "weblog/fine.md": post(),
+    "weblog/forgot.md": post().replace("date: 2025-10-11\n", ""),
+  });
+  assert.match(message, /weblog\/forgot\.md: date is missing/);
+  assert.doesNotMatch(message, /fine\.md/);
+});
+
+test("a build stops, naming the file and the entry, when related points at no post", async () => {
+  const message = await buildFails({
+    "weblog/fine.md": post(),
+    "weblog/linker.md": post({ extra: "related:\n  - weblog/fine\n  - weblog/fien\n" }),
+  });
+  assert.match(message, /weblog\/linker\.md: related: "weblog\/fien" is not a post/);
+});
+
+// --- the post page -----------------------------------------------------------
+
+const TRICKY = `Tom & "Jerry" <3`;
+const TRICKY_HTML = "Tom &amp; &quot;Jerry&quot; &lt;3";
+
+test("a post page: title, date, hero, share image, and titles with special characters escaped once", async () => {
+  const { page } = await buildSite({
+    "weblog/weblog.11tydata.json": POST_LAYOUT,
+    "weblog/tricky.md": post({ title: TRICKY, extra: 'heroCaption: "© <a href=\\"https://example.com/\\">Jack</a>"\n' }),
+    "weblog/tricky.11tydata.json": JSON.stringify({
+      comments: [{ id: 7, author: "Ann & Bob", date: "2011/10/23 at 21:24", html: "<p>Hi <b>there</b></p>" }],
+    }),
+    "weblog/tt.md": post({ title: ".tt", extra: "related:\n  - weblog/tricky\n  - weblog/love\n" }),
+    "weblog/love.md": post({ title: "I ♥ SU", extra: 'plainTitle: "I love SU"\n' }),
+  });
+  const html = page("/weblog/tricky/");
+
+  assert.ok(html.includes(`<title>${TRICKY_HTML} | Tóth Tamás Photography</title>`));
+  assert.ok(html.includes(`<h1>${TRICKY_HTML}</h1>`));
+  assert.match(html, /<div class="meta-info">\s*October, 11, 2025 \/ <a href="#comments">1 comment<\/a>\s*<\/div>/);
+  assert.match(
+    html,
+    new RegExp(`<img src="${KNOWN_PHOTO.replaceAll(".", "\\.")}\\?ver=\\d{8}" class="img-responsive" alt="${TRICKY_HTML}" width="1600" height="1200">`),
+  );
+  assert.ok(html.includes(`<p class="caption">© <a href="https://example.com/">Jack</a></p>`));
+  assert.ok(html.includes(`<h3>One Response to &#8220;${TRICKY_HTML}&#8221;</h3>`));
+  assert.ok(html.includes(`<cite class="fn">Ann &amp; Bob</cite>`));
+  assert.ok(html.includes("<p>Hi <b>there</b></p>"));
+  assert.ok(html.includes(`<meta property="og:image" content="${KNOWN_PHOTO}" />`));
+  assert.match(html, new RegExp(`<link rel="preload" href="${KNOWN_PHOTO.replaceAll(".", "\\.")}\\?ver=\\d{8}" as="image">`));
+  assert.doesNotMatch(html, /&amp;(amp|quot|lt);/, "nothing is escaped twice");
+  assert.doesNotMatch(html, /You may also like/, "no related block without related posts");
+
+  const tt = page("/weblog/tt/");
+  assert.ok(tt.includes("<title>.tt | Tóth Tamás Photography</title>"));
+  assert.ok(tt.includes("<h1>.tt</h1>"));
+  assert.match(tt, /<div class="meta-info">\s*October, 11, 2025\s*<\/div>/, "no comment count without comments");
+  assert.doesNotMatch(tt, /id="comments"/);
+  assert.match(
+    tt,
+    new RegExp(
+      `<div class="col-md-4"><a href="/weblog/tricky/"><img src="[^"]+-10-large-square\\.jpg\\?ver=\\d{8}" class="img-responsive" alt="${TRICKY_HTML}"></a><a href="/weblog/tricky/">${TRICKY_HTML}</a></div>`,
+    ),
+  );
+  assert.match(tt, /alt="I love SU"><\/a><a href="\/weblog\/love\/">I ♥ SU<\/a>/, "a decorative title uses its plain form for alt text");
+});
+
+test("comments: replies nest, anchors keep their numbers, avatars fall back to the local image", async () => {
+  const { page } = await buildSite({
+    "weblog/weblog.11tydata.json": POST_LAYOUT,
+    "weblog/talk.md": post({ title: "Talk" }),
+    "weblog/talk.11tydata.json": JSON.stringify({
+      comments: [
+        {
+          id: 2,
+          author: "Hajna",
+          url: "https://example.com/?a=1&b=2",
+          date: "2011/10/23 at 21:24",
+          gravatar: "428a15e966475fba55193871ec0b4719",
+          html: "<p>ezjó!</p>",
+          replies: [{ id: 3, author: "joe", date: "2011/10/23 at 21:52", html: "<p>igen</p>" }],
+        },
+        { id: 5, author: "bubi", date: "2011/11/13 at 23:42", html: "<p>gratulálok</p>" },
+      ],
+    }),
+  });
+  const html = page("/weblog/talk/");
+  assert.ok(html.includes("<h3>3 Responses to &#8220;Talk&#8221;</h3>"));
+  assert.match(html, /October, 11, 2025 \/ <a href="#comments">3 comments<\/a>/);
+  assert.match(html, /<li class="parent" id="comment-2">[\s\S]*<ul class="children">\s*<li id="comment-3">[\s\S]*<\/ul>\s*<\/li>\s*<li id="comment-5">/);
+  assert.ok(
+    html.includes(
+      `<img alt="" src="https://www.gravatar.com/avatar/428a15e966475fba55193871ec0b4719?s=90&amp;d=404" height="90" width="90" onerror="this.onerror=null;this.src='/images/avatar-fallback.svg'">`,
+    ),
+  );
+  assert.ok(html.includes(`<cite class="fn"><a href="https://example.com/?a=1&amp;b=2" rel="external nofollow" class="url">Hajna</a></cite>`));
+  assert.equal(html.split(`<img alt="" src="/images/avatar-fallback.svg" height="90" width="90">`).length - 1, 2);
+  assert.ok(html.includes(`<a href="#comment-5">2011/11/13 at 23:42</a>`));
+  assert.doesNotMatch(html, /<form|<textarea/, "there is no comment form");
 });

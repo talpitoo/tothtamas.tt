@@ -117,7 +117,7 @@ export function readPhotoSizes(indexPath) {
   return JSON.parse(fs.readFileSync(indexPath, "utf8"));
 }
 
-function writePhotoSizes(indexPath, sizes) {
+export function writePhotoSizes(indexPath, sizes) {
   const lines = Object.keys(sizes)
     .sort()
     .map((url) => `  ${JSON.stringify(url)}: [${sizes[url][0]}, ${sizes[url][1]}]`);
@@ -139,6 +139,28 @@ async function lookUp(url, fetch) {
 }
 
 /**
+ * Fetches the size of each address, a few at a time.
+ * @returns {Promise<{ found: Record<string, [number, number]>, failures: Map<string, string> }>}
+ */
+export async function fetchPhotoSizes(urls, fetch = globalThis.fetch) {
+  const found = {};
+  const failures = new Map();
+  let next = 0;
+  const worker = async () => {
+    while (next < urls.length) {
+      const url = urls[next++];
+      try {
+        found[url] = await lookUp(url, fetch);
+      } catch (err) {
+        failures.set(url, err.message);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(AT_ONCE, urls.length) }, worker));
+  return { found, failures };
+}
+
+/**
  * Looks up every photo that is used but not yet in the index, and saves the index.
  * @param {{ srcDir: string, indexPath: string, strict?: boolean, fetch?: typeof globalThis.fetch }} options
  *   strict: stop with an error naming the photos that could not be read (the deploy build).
@@ -150,25 +172,10 @@ export async function updatePhotoSizes({ srcDir, indexPath, strict = false, fetc
   const missing = collectPhotoUrls(srcDir).filter((url) => !sizes[url]);
   if (missing.length === 0) return { added: [], failed: [] };
 
-  const added = [];
-  const failures = new Map();
-  let next = 0;
-  const worker = async () => {
-    while (next < missing.length) {
-      const url = missing[next++];
-      try {
-        sizes[url] = await lookUp(url, fetch);
-        added.push(url);
-      } catch (err) {
-        failures.set(url, err.message);
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(AT_ONCE, missing.length) }, worker));
-
-  added.sort();
+  const { found, failures } = await fetchPhotoSizes(missing, fetch);
+  const added = Object.keys(found).sort();
   const failed = [...failures.keys()].sort();
-  if (added.length) writePhotoSizes(indexPath, sizes);
+  if (added.length) writePhotoSizes(indexPath, { ...sizes, ...found });
 
   if (failed.length) {
     const list = failed.map((url) => `  ${url}  (${failures.get(url)})`).join("\n");
