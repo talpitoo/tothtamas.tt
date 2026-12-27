@@ -77,6 +77,12 @@ test("a space between words that appears or disappears differs", () => {
   differs(page(`<p>one&nbsp;two</p>`), page(`<p>one two</p>`));
 });
 
+test("a space that appears or disappears next to an inline image differs", () => {
+  differs(page(`<p><img src="/a.png" alt=""> <img src="/b.png" alt=""></p>`), page(`<p><img src="/a.png" alt=""><img src="/b.png" alt=""></p>`));
+  differs(page(`<div><img src="/a.png" alt=""> <cite>x</cite></div>`), page(`<div><img src="/a.png" alt=""><cite>x</cite></div>`));
+  same(page(`<p>\n  <img src="/a.png" alt="">\n</p>`), page(`<p><img src="/a.png" alt=""></p>`));
+});
+
 test("a dropped or added img-vertical differs", () => {
   const img = (cls) => page(`<p><img class="${cls}" src="https://images.tothtamas.tt/a.jpg" alt="a"></p>`);
   differs(img("img-responsive img-vertical"), img("img-responsive"));
@@ -255,4 +261,116 @@ test("near miss: pages that are not posts keep exactly the share image they have
   same(page("<p>x</p>", OG(generic)), page("<p>x</p>", OG(generic)), "https://tothtamas.tt/");
   differs(page("<p>x</p>", OG(generic)), page("<p>x</p>"), "https://tothtamas.tt/");
   differs(page("<p>x</p>"), page("<p>x</p>", OG(generic)), "https://tothtamas.tt/weblog/");
+});
+
+// --- allowed differences: post pages ------------------------------------------
+
+test("allowed: the related-posts wrapper loses its plugin id and class", () => {
+  const entry = `<div class="row"><div class="col-md-4"><a href="/weblog/x/"><img src="/x-large-square.jpg" class="img-responsive" alt="X"></a><a href="/weblog/x/">X</a></div></div>`;
+  same(
+    page(`<div class="related-posts"><div id="related-posts-MRP_all" class="related-posts-type"><h3>You may also like</h3>${entry}</div></div>`),
+    page(`<div class="related-posts"><div><h3>You may also like</h3>${entry}</div></div>`),
+  );
+  differs(
+    page(`<div class="related-posts"><div id="related-posts-MRP_all" class="related-posts-type"><h3>You may also like</h3>${entry}</div></div>`),
+    page(`<div class="related-posts"><h3>You may also like</h3>${entry}</div>`),
+  );
+});
+
+test("allowed: layout whitespace inside a related entry is ignored (the thumbnail is a block)", () => {
+  const spaced = `<div class="related-posts"><div class='col-md-4'>\n  <a href="../x/">\n    <img src='/x-large-square.jpg' class='img-responsive' alt='X' />\n  </a>\n  <a href="../x/">X and Y</a>\n</div></div>`;
+  const compact = `<div class="related-posts"><div class="col-md-4"><a href="/weblog/x/"><img src="/x-large-square.jpg" class="img-responsive" alt="X"></a><a href="/weblog/x/">X and Y</a></div></div>`;
+  same(page(spaced), page(compact));
+  differs(page(spaced), page(compact.replace("X and Y", "XandY")));
+  differs(page(spaced), page(compact.replace(`alt="X"`, `alt="Y"`)));
+});
+
+const OLD_COMMENT = (hash, extraLi = "", inner = "") => `<ol class="commentlist">
+  <li class="comment byuser comment-author-tt bypostauthor even thread-odd thread-alt depth-1${extraLi}" id="comment-7">
+    <div id="div-comment-7" class="comment-body">
+      <div class="comment-author vcard">
+        <img alt='' src='https://0.gravatar.com/avatar/${hash}?default=http%3A%2F%2Ftothtamas.tt%2Fwp-content%2Fplugins%2Fmonsterid%2Fb6b.png&amp;s=90&amp;d=http%3A%2F%2F0.gravatar.com%2Favatar%2Fad5%3Fs%3D90&amp;r=X'
+          class='avatar avatar-90 photo' height='90' width='90' /> <cite class="fn"><a href='https://talpitoo.com' rel='external nofollow' class='url'>tt</a></cite> <span class="says">says:</span> </div>
+
+      <div class="comment-meta commentmetadata"><a href="#comment-7">
+          2011/10/29 at 21:56</a> </div>
+
+      <p>Thank you!</p>
+${inner}
+    </div>
+  </li><!-- #comment-## -->
+</ol>`;
+const NEW_COMMENT = (img, liClass = "", after = "") => `<ol class="commentlist">
+  <li${liClass} id="comment-7">
+    <div class="comment-body">
+      <div>
+        ${img} <cite class="fn"><a href="https://talpitoo.com" rel="external nofollow" class="url">tt</a></cite> <span class="says">says:</span>
+      </div>
+      <div class="comment-meta"><a href="#comment-7">2011/10/29 at 21:56</a></div>
+      <p>Thank you!</p>
+    </div>${after}
+  </li>
+</ol>`;
+const WORKING = "036a8f7063f868dedd838c55188971c1";
+const BROKEN = "155f4d054fa59115a72fa780aed52eae";
+const GRAVATAR = (hash) =>
+  `<img alt="" src="https://www.gravatar.com/avatar/${hash}?s=90&amp;d=404" height="90" width="90" onerror="this.onerror=null;this.src='/images/avatar-fallback.svg'">`;
+const LOCAL = `<img alt="" src="/images/avatar-fallback.svg" height="90" width="90">`;
+
+test("allowed: a comment loses its WordPress classes and ids; a working Gravatar keeps loading, with a fallback", () => {
+  same(page(OLD_COMMENT(WORKING)), page(NEW_COMMENT(GRAVATAR(WORKING))));
+});
+
+test("allowed: a commenter whose Gravatar is gone gets the local image", () => {
+  same(page(OLD_COMMENT(BROKEN)), page(NEW_COMMENT(LOCAL)));
+});
+
+test("near miss: the wrong avatar differs", () => {
+  differs(page(OLD_COMMENT(WORKING)), page(NEW_COMMENT(LOCAL)));
+  differs(page(OLD_COMMENT(BROKEN)), page(NEW_COMMENT(GRAVATAR(BROKEN))));
+  differs(page(OLD_COMMENT(WORKING)), page(NEW_COMMENT(GRAVATAR("3e099718415890a61942bf5623a04d88"))));
+  differs(page(OLD_COMMENT(WORKING)), page(NEW_COMMENT(GRAVATAR(WORKING).replace("avatar-fallback.svg", "other.svg"))));
+});
+
+test("near miss: comment text, anchor, date, author link and the classes in use must stay", () => {
+  const good = NEW_COMMENT(LOCAL);
+  differs(page(OLD_COMMENT(BROKEN)), page(good.replace("Thank you!", "Thanks!")));
+  differs(page(OLD_COMMENT(BROKEN)), page(good.replace(`id="comment-7"`, `id="comment-8"`)));
+  differs(page(OLD_COMMENT(BROKEN)), page(good.replace("21:56", "21:57")));
+  differs(page(OLD_COMMENT(BROKEN)), page(good.replace("https://talpitoo.com", "https://example.com")));
+  differs(page(OLD_COMMENT(BROKEN)), page(good.replace(` class="comment-body"`, "")));
+  differs(page(OLD_COMMENT(BROKEN)), page(good.replace(`<span class="says">says:</span>`, "")));
+  differs(page(OLD_COMMENT(BROKEN, " parent")), page(good));
+  same(page(OLD_COMMENT(BROKEN, " parent")), page(NEW_COMMENT(LOCAL, ` class="parent"`)));
+});
+
+test("allowed: replies written inside the comment body nest after it, like every other thread", () => {
+  const reply = `<ul class="children"><li id="comment-8"><div class="comment-body"><p>Reply</p></div></li></ul>`;
+  same(page(OLD_COMMENT(BROKEN, " parent", reply)), page(NEW_COMMENT(LOCAL, ` class="parent"`, reply)));
+  differs(page(OLD_COMMENT(BROKEN, " parent", reply)), page(NEW_COMMENT(LOCAL, ` class="parent"`)));
+});
+
+const META = (inner) => page(`<div class="meta-info">\n ${inner}\n </div>`);
+
+test("allowed (fix 10): one comment is '1 comment', and a post without comments shows only its date", () => {
+  same(META(`March, 5, 2016 / <a href="#comments">1 comments</a>`), META(`March, 5, 2016 / <a href="#comments">1 comment</a>`));
+  same(META(`March, 5, 2016 / <a href="../bye-bye/#comments">0 comments</a>`), META(`March, 5, 2016`));
+  same(META(`March, 5, 2016 / <a href="bivouac/#comments">0 comments\n </a>`), META(`March, 5, 2016`));
+});
+
+test("near miss: any other change to the comment count or date differs", () => {
+  differs(META(`March, 5, 2016 / <a href="#comments">2 comments</a>`), META(`March, 5, 2016 / <a href="#comments">3 comments</a>`));
+  differs(META(`March, 5, 2016 / <a href="#comments">2 comments</a>`), META(`March, 5, 2016`));
+  differs(META(`March, 5, 2016`), META(`March, 5, 2016 / <a href="#comments">1 comment</a>`));
+  differs(META(`March, 5, 2016 / <a href="#comments">0 comments</a>`), META(`March, 6, 2016`));
+});
+
+test("allowed: a related link shows the target's title with its real punctuation", () => {
+  const rel = (text) => page(`<div class="related-posts"><div><div class="col-md-4"><a href="/weblog/x/"><img src="/x.jpg" class="img-responsive" alt="X"></a><a href="/weblog/x/">${text}</a></div></div></div>`);
+  same(rel("Children's photography"), rel("Children’s photography"));
+  same(rel("This is what I do..."), rel("This is what I do…"));
+  differs(rel("Children's photography"), rel("Childrens photography"));
+  differs(rel("This is what I do..."), rel("This is what I do"));
+  // only there: body text keeps whatever punctuation it has
+  differs(page(`<p>It's...</p>`), page(`<p>It’s…</p>`));
 });

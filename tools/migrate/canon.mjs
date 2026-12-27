@@ -23,6 +23,17 @@ const URL_ATTRS = new Set(["href", "src", "action", "poster"]);
 // ---------------------------------------------------------------------------
 
 // Classes and ids that no stylesheet rule and no script refers to (design: Cleanup).
+// The six commenters whose Gravatar still loads (checked against gravatar.com on 2026-12-27).
+export const WORKING_GRAVATARS = new Set([
+  "036a8f7063f868dedd838c55188971c1",
+  "3e099718415890a61942bf5623a04d88",
+  "428a15e966475fba55193871ec0b4719",
+  "b692b68866808b402bdb7e89437a8f7f",
+  "e424ad912a3d96fc5d622db9c43b86e5",
+  "e7093e50c34069824d5f2f2e365ec595",
+]);
+const AVATAR_FALLBACK = "/images/avatar-fallback.svg";
+
 const DEAD = [
   {
     where: "body",
@@ -34,6 +45,15 @@ const DEAD = [
   },
   { where: ".container", classes: ["single", "bio"] },
   { where: ".navbar-nav li", classes: [/^menu-item/], ids: [/^menu-item-\d+$/] },
+  { where: ".related-posts > div", classes: ["related-posts-type"], ids: ["related-posts-MRP_all"] },
+  {
+    where: ".commentlist li",
+    classes: ["comment", /^depth-\d+$/, "even", "odd", "alt", /^thread-/, "byuser", "comment-author-tt", "bypostauthor"],
+  },
+  { where: ".commentlist .comment-body", ids: [/^div-comment-\d+$/] },
+  { where: ".commentlist .comment-author", classes: ["comment-author", "vcard"] },
+  { where: ".commentlist .comment-meta", classes: ["commentmetadata"] },
+  { where: ".commentlist img", classes: ["avatar", "avatar-90", "photo"] },
 ];
 
 // Inline CSS rules for things that appear on no page (design: Cleanup, CSS).
@@ -69,6 +89,52 @@ function applyAllowed($, ctx) {
       if (id !== undefined && matches(ids, id)) $(el).removeAttr("id");
     });
   }
+
+  // Related posts: the thumbnail is a block, so whitespace around it and the title link never shows.
+  $(".related-posts .col-md-4")
+    .find("*")
+    .addBack()
+    .contents()
+    .each((_, node) => {
+      if (node.type === "text" && node.data.trim() === "") $(node).remove();
+    });
+
+  // Three related links were typed with a straight apostrophe or three dots where the
+  // target's title has the typographic ones. They now show the title as it is.
+  $(".related-posts .col-md-4 a").each((_, a) => {
+    for (const node of a.children) {
+      if (node.type === "text") node.data = node.data.replace(/'/g, "’").replace(/\.\.\./g, "…");
+    }
+  });
+
+  // Avatars: a Gravatar that still loads keeps loading, with the local image as its fallback;
+  // the others, whose MonsterID fallback is gone, show the local image.
+  $(".commentlist img").each((_, el) => {
+    const hash = /gravatar\.com\/avatar\/([0-9a-f]+)/.exec($(el).attr("src") ?? "")?.[1];
+    if (!hash) return;
+    if (WORKING_GRAVATARS.has(hash)) {
+      $(el).attr("src", `https://www.gravatar.com/avatar/${hash}?s=90&d=404`);
+      $(el).attr("onerror", `this.onerror=null;this.src='${AVATAR_FALLBACK}'`);
+    } else {
+      $(el).attr("src", AVATAR_FALLBACK);
+    }
+  });
+
+  // Two threads have their replies inside the comment body (a missing </div>); they nest like the rest.
+  $(".commentlist .comment-body > ul.children").each((_, ul) => {
+    $(ul).parent().after(ul);
+  });
+
+  // Fix 10: "1 comments" reads "1 comment"; a post without comments shows only its date.
+  $(".meta-info a").each((_, a) => {
+    const text = $(a).text().replace(/\s+/g, " ").trim();
+    if (text === "1 comments") $(a).text("1 comment");
+    if (text === "0 comments") {
+      const before = a.prev;
+      if (before?.type === "text") before.data = before.data.replace(/\s*\/\s*$/, "");
+      $(a).remove();
+    }
+  });
 
   // Fix 4: the favicon.
   $('link[rel="icon"][href="/images/favicon.ico"]').attr("href", "/favicon.ico");
@@ -242,7 +308,7 @@ function lines(tokenList) {
   const trimBack = () => {
     for (let k = out.length - 1; k >= 0; k--) {
       const entry = out[k];
-      if (entry.kind === "block") break;
+      if (entry.kind === "block" || entry.value.startsWith("<img")) break;
       if (entry.kind !== "text") continue;
       entry.value = entry.value.replace(/ +$/, "");
       if (entry.value !== "") break;
@@ -267,6 +333,11 @@ function lines(tokenList) {
       lastSpace = false;
     } else {
       out.push({ ...token });
+      if (token.value.startsWith("<img")) {
+        // an inline image is content: a space after it shows
+        atStart = false;
+        lastSpace = false;
+      }
     }
   }
   trimBack();
