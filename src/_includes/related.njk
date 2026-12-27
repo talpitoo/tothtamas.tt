@@ -1,0 +1,17 @@
+{#
+  "You may also like": the posts named under `related:` in the post's front matter,
+  each shown with its own thumbnail and title.
+#}
+{% if related and related.length %}
+<div class="related-posts">
+  <div>
+    <h3>You may also like</h3>
+    <div class="row">
+      {%- for path in related %}
+      {%- set target = collections.posts | postByPath(path) %}
+      <div class="col-md-4"><a href="{{ target.url }}"><img src="{{ target.data.hero | thumb | withVer(site.ver) }}" class="img-responsive" alt="{{ target.data.plainTitle or target.data.title }}"></a><a href="{{ target.url }}">{{ target.data.title }}</a></div>
+      {%- endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}

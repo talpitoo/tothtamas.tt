@@ -1,0 +1,35 @@
+---
+layout: base.njk
+ogType: article
+---
+{#
+  A post. Everything here comes from the post's front matter:
+    title, date, hero            required
+    excerpt                      required; shown in lists
+    related                      optional list of post paths ("You may also like")
+    heroCaption                  optional, HTML allowed
+    plainTitle                   optional, used for alt text when the title is decorative
+#}
+{%- set total = comments | commentCount -%}
+{%- set heroSize = hero | photoSize -%}
+<div class="container">
+  <div class="row">
+    <div class="col-md-8">
+      <div class="blog-post">
+        <h1>{{ title }}</h1>
+        <div class="meta-info">
+          {{ page.date | postDate }}{% if total %} / <a href="#comments">{{ total | commentLabel }}</a>{% endif %}
+        </div>
+        <div class="post-thumbnail">
+          <img src="{{ hero | withVer(site.ver) }}" class="img-responsive" alt="{{ plainTitle or title }}"{% if heroSize %} width="{{ heroSize[0] }}" height="{{ heroSize[1] }}"{% endif %}>
+          {%- if heroCaption %}
+          <p class="caption">{{ heroCaption | safe }}</p>
+          {%- endif %}
+        </div>
+        {{ content | safe }}
+      </div>
+      {%- include "related.njk" %}
+      {%- include "comments.njk" %}
+    </div>
+  </div>
+</div>

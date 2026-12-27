@@ -1,0 +1,60 @@
+{
+  "comments": [
+    {
+      "id": 2,
+      "author": "Hajna",
+      "url": "https://www.mwave.irq.hu/index.php?modul=blog&blogolokod=9",
+      "date": "2011/10/23 at 21:24",
+      "gravatar": "428a15e966475fba55193871ec0b4719",
+      "html": "<p>ezjó!<br>\nolyan igazi fotós web</p>\n<p>(amaz olyan barkács)</p>",
+      "replies": [
+        {
+          "id": 3,
+          "author": "tt",
+          "url": "https://talpitoo.com",
+          "date": "2011/10/23 at 21:52",
+          "gravatar": "036a8f7063f868dedd838c55188971c1",
+          "html": "<p>igen, amaz olyan középiskolás… :)</p>"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "author": "joe",
+      "date": "2011/10/25 at 20:54",
+      "html": "<p>Cestitam na migraciji! U svakom pogledu su otklonjeni nedostaci starog sajta, tako da stvarno ne znam sta bih sad naveo kao manu. Ocekujem nove fotke… Pozdrav!</p>"
+    },
+    {
+      "id": 6,
+      "author": "EjDD",
+      "url": "https://internetjockey.posterous.com/",
+      "date": "2011/10/29 at 19:19",
+      "gravatar": "b692b68866808b402bdb7e89437a8f7f",
+      "html": "<p>You did very good job with this new website! :D<br>\nI posted a little introduction of your new website, and you on my blog:<br>\n<a href=\"https://internetjockey.posterous.com/toth-tamas-photography\" rel=\"nofollow\">https://internetjockey.posterous.com/toth-tamas-photography</a><br>\nHope to see all of those beautiful photos here, and hope that you have a large audience! :D</p>"
+    },
+    {
+      "id": 7,
+      "author": "tt",
+      "url": "https://talpitoo.com",
+      "date": "2011/10/29 at 21:56",
+      "gravatar": "036a8f7063f868dedd838c55188971c1",
+      "html": "<p>Thank you!<br>\nMore photos will come as soon as I process them.</p>"
+    },
+    {
+      "id": 14,
+      "author": "bubi",
+      "date": "2011/11/13 at 23:42",
+      "html": "<p>gratulálok az új weboldalhoz! profi munka :)</p>",
+      "replies": [
+        {
+          "id": 15,
+          "author": "tt",
+          "url": "https://talpitoo.com",
+          "date": "2011/11/14 at 08:32",
+          "gravatar": "036a8f7063f868dedd838c55188971c1",
+          "html": "<p>köszönöm! :)</p>"
+        }
+      ]
+    }
+  ]
+}

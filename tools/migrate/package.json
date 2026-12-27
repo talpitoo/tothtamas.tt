@@ -1,0 +1,17 @@
+{
+  "name": "tothtamas-tt-migrate",
+  "private": true,
+  "type": "module",
+  "description": "Temporary tooling for the move to Eleventy. Removed once the result is accepted.",
+  "scripts": {
+    "test": "node --test \"*.test.mjs\""
+  },
+  "dependencies": {
+    "cheerio": "1.1.2",
+    "diff": "8.0.2",
+    "pixelmatch": "7.1.0",
+    "playwright-core": "1.63.0",
+    "pngjs": "7.0.0",
+    "postcss": "8.5.6"
+  }
+}

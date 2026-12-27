@@ -1,0 +1,78 @@
+{#
+  The sidebar of the weblog, bio and 404 pages. Comments are frozen, so both
+  lists are written out by hand; nothing here is computed.
+#}
+{% from "avatar.njk" import avatar %}
+<div class="sidebar" role="complementary">
+  <div class="section">
+    <h3>Popular</h3>
+    <div class="media">
+      <a href="/weblog/tt/" class="noborder pull-left">
+        <img src="https://images.tothtamas.tt/weblog/jack-hollingsworth-colorful-cloth-drying-along-the-caribbean-thumbnail.jpg" alt=".tt"></a>
+      <div class="media-body">
+        <a href="/weblog/tt/" title=".tt">.tt (7)</a>
+        <br>
+      2011-10-23 </div>
+    </div>
+    <div class="media">
+      <a href="/weblog/the-north-way/" class="noborder pull-left">
+        <img src="https://images.tothtamas.tt/weblog/the-north-way/toth-tamas-the-north-way-01-preikestolen-thumbnail.jpg" alt="The north way"></a>
+      <div class="media-body">
+        <a href="/weblog/the-north-way/" title="The north way">The north way (5)</a>
+        <br>
+      2013-11-16 </div>
+    </div>
+    <div class="media">
+      <a href="/weblog/snow-pride/" class="noborder pull-left">
+        <img src="https://images.tothtamas.tt/weblog/snow-pride/toth-tamas-snow-pride-tignes-10-thumbnail.jpg" alt="Snow pride"></a>
+      <div class="media-body">
+        <a href="/weblog/snow-pride/" title="Snow pride">Snow pride (4)</a>
+        <br>
+      2016-03-27 </div>
+    </div>
+    <div class="media">
+      <a href="/weblog/metallica-in-belgrade/" class="noborder pull-left">
+        <img src="https://images.tothtamas.tt/weblog/metallica/toth-tamas-metallica-01-thumbnail.jpg" alt="Metallica in Belgrade"></a>
+      <div class="media-body">
+        <a href="/weblog/metallica-in-belgrade/" title="Metallica in Belgrade">Metallica in Belgrade (3)</a>
+        <br>
+      2012-05-13 </div>
+    </div>
+    <div class="media">
+      <a href="/weblog/oath-of-citizenship/" class="noborder pull-left">
+        <img src="https://images.tothtamas.tt/weblog/oath-of-citizenship/toth-tamas-oath-of-citizenship-01-thumbnail.jpg" alt="Oath of citizenship"></a>
+      <div class="media-body">
+        <a href="/weblog/oath-of-citizenship/" title="Oath of citizenship">Oath of citizenship (3)</a>
+        <br>
+      2012-09-10 </div>
+    </div>
+  </div>
+  <div class="section">
+    <h3>Comments</h3>
+    <div class="media">
+      <span class="pull-left">{{ avatar("036a8f7063f868dedd838c55188971c1") }}</span>
+      <div class="media-body">
+        <a href="https://talpitoo.com/" rel="external nofollow">tt</a> on <a href="/weblog/snow-pride/#comment-38365" rel="nofollow">Snow pride</a><br>2017-05-08 10:28:42</div>
+    </div>
+    <div class="media">
+      <span class="pull-left">{{ avatar() }}</span>
+      <div class="media-body">
+        <a href="" rel="external nofollow">David</a> on <a href="/weblog/snow-pride/#comment-38364" rel="nofollow">Snow pride</a><br>2017-05-08 09:39:07</div>
+    </div>
+    <div class="media">
+      <span class="pull-left">{{ avatar("036a8f7063f868dedd838c55188971c1") }}</span>
+      <div class="media-body">
+        <a href="https://talpitoo.com/" rel="external nofollow">tt</a> on <a href="/weblog/snow-pride/#comment-36604" rel="nofollow">Snow pride</a><br>2016-03-27 18:41:31</div>
+    </div>
+    <div class="media">
+      <span class="pull-left">{{ avatar() }}</span>
+      <div class="media-body">
+        <a href="" rel="external nofollow">Mikaela</a> on <a href="/weblog/snow-pride/#comment-36603" rel="nofollow">Snow pride</a><br>2016-03-27 16:10:07</div>
+    </div>
+    <div class="media">
+      <span class="pull-left">{{ avatar("036a8f7063f868dedd838c55188971c1") }}</span>
+      <div class="media-body">
+        <a href="https://talpitoo.com/" rel="external nofollow">tt</a> on <a href="/weblog/la-petite-vackor/#comment-35251" rel="nofollow">la petite Vackor</a><br>2015-10-16 16:55:09</div>
+    </div>
+  </div>
+</div>

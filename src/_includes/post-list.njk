@@ -1,0 +1,28 @@
+{#
+  A list of posts: thumbnail, title, date, comment count and excerpt, all read
+  from each post's front matter. Set `posts` before including this.
+  A post with `nofollow: true` gets rel="nofollow" on its links here.
+#}
+{%- for post in posts %}
+{%- set count = post.data.comments | commentCount %}
+{%- set rel = ' rel="nofollow"' | safe if post.data.nofollow else "" %}
+<div class="post">
+  <div class="row">
+    <div class="col-md-4 post-thumbnail">
+      <a href="{{ post.url }}"{{ rel }}>
+        <img src="{{ post.data.hero | thumb | withVer(site.ver) }}" class="img-responsive" alt="{{ post.data.plainTitle or post.data.title }}"></a>
+    </div>
+    <div class="col-md-8">
+      <h2>
+        <a href="{{ post.url }}"{{ rel }}>{{ post.data.title }}</a>
+      </h2>
+      <div class="meta-info">
+        {{ post.date | postDate }}{% if count %} / <a href="{{ post.url }}#comments"{{ rel }}>{{ count | commentLabel }}</a>{% endif %}
+      </div>
+      {%- if post.data.excerpt %}
+      <p>{{ post.data.excerpt }}</p>
+      {%- endif %}
+    </div>
+  </div>
+</div>
+{%- endfor %}
